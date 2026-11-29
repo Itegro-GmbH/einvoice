@@ -50,7 +50,7 @@ TypeScript users who do not use React elsewhere also need `@types/react` (an opt
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.1.0" } }
+{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.2.0" } }
 ```
 
 npm resolves the newest matching `v0.x.y` tag, clones the repository and builds the package on your machine (the `prepare` script runs `tsc`; it needs no network access of its own and no extra tools). The downside: installation takes longer (the repository's dev dependencies are installed to build it, typically 10 to 60 seconds) and needs a complete Node environment with a writable temp directory. Your lockfile pins the exact commit.
@@ -61,7 +61,7 @@ Every release has the exact tarball from `npm pack` attached:
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.1.0/itegro-einvoice-0.1.0.tgz" } }
+{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.2.0/itegro-einvoice-0.2.0.tgz" } }
 ```
 
 Nothing is built at install time, so this suits slim container images. Your lockfile records the file's integrity hash. Updates are manual: change the URL to the new version.
@@ -247,6 +247,7 @@ Amounts and quantities may be numbers or strings (`'95.00'`); use strings for ex
   accentColor: '#rrggbb',                                   // default '#1f4e79'
   logo?: { data: Uint8Array | string /* base64 */, mime: 'image/png' | 'image/jpeg' },  // up to 2 MB; no SVG, no CMYK JPEG
   footerText?: string,                                      // up to 500 characters, below the master data
+  hideSellerNameWithLogo?: boolean,                         // with a logo: no seller name next to it in the header (sender line, footer and XML keep it)
   pageSize: 'A4',
   showPaymentQr: false,                                     // reserved, currently without effect
 }

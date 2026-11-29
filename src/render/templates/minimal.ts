@@ -7,7 +7,7 @@
 import type { ReactElement } from 'react';
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { FONT_FAMILY } from '../fonts.js';
-import { Footer, h, LineTable, lines, Logo, T, Totals, V, Watermark } from './shared.js';
+import { Footer, h, LineTable, lines, Logo, showsSellerName, T, Totals, V, Watermark } from './shared.js';
 import type { Template, TemplateProps } from './types.js';
 
 const FS = 9;
@@ -85,7 +85,7 @@ export const minimal: Template = ({ vm, options, watermark }) => {
       Page,
       { size: options.pageSize, style: s.page },
       h(Watermark, { text: watermark, color: options.accentColor }),
-      V(s.head, h(Logo, { options, style: s.logo }), T(s.sellerName, vm.seller.name)),
+      V(s.head, h(Logo, { options, style: s.logo }), showsSellerName(options) ? T(s.sellerName, vm.seller.name) : null),
       T(s.senderLine, vm.senderLine),
       V(
         s.columns,

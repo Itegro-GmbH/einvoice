@@ -49,6 +49,11 @@ export function lines(items: readonly string[], style?: StyleProp): ReactElement
   return items.map((s, i) => h(Text, { key: i, ...(style === undefined ? {} : { style }) }, s));
 }
 
+/** Whether the page header prints the seller name: always, unless a logo replaces it (`hideSellerNameWithLogo`). */
+export function showsSellerName(options: TemplateOptions): boolean {
+  return !(options.logo !== undefined && options.hideSellerNameWithLogo === true);
+}
+
 /** Logo (PNG/JPEG) from the template options; `undefined` without a logo. */
 export function Logo({ options, style }: { options: TemplateOptions; style: Style }): ReactElement | null {
   const logo = options.logo;

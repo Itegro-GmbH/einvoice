@@ -8,7 +8,7 @@
 import type { ReactElement } from 'react';
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { FONT_FAMILY, FONT_FAMILY_SERIF } from '../fonts.js';
-import { Footer, h, LineTable, lines, Logo, T, Totals, tint, V, Watermark } from './shared.js';
+import { Footer, h, LineTable, lines, Logo, showsSellerName, T, Totals, tint, V, Watermark } from './shared.js';
 import type { Template, TemplateProps } from './types.js';
 
 const FS = 9;
@@ -88,7 +88,7 @@ export const elegant: Template = ({ vm, options, watermark }) => {
       Page,
       { size: options.pageSize, style: s.page },
       h(Watermark, { text: watermark, color: options.accentColor }),
-      V(s.head, T(s.sellerName, vm.seller.name), h(Logo, { options, style: s.logo })),
+      V(s.head, showsSellerName(options) ? T(s.sellerName, vm.seller.name) : V({}), h(Logo, { options, style: s.logo })),
       T(s.senderLine, vm.senderLine),
       V(
         s.columns,
