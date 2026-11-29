@@ -50,6 +50,23 @@ describe('renderInvoice (react-pdf)', () => {
     }
   });
 
+  it('hideSellerNameWithLogo drops only the header seller name, and only when a logo is given', async () => {
+    const v = vm('01-simple-19-en16931');
+    const count = (text: string) => text.split(v.seller.name).length - 1;
+    const logo = { data: PNG_1X1, mime: 'image/png' as const };
+    for (const template of ['classic', 'modern', 'minimal', 'elegant'] as const) {
+      const render = async (extra: object) => {
+        const { pdf } = await renderInvoice(v, { template: TemplateOptionsSchema.parse({ template, ...extra }) });
+        const [p1] = await pageTexts(pdf);
+        return count(p1 ?? '');
+      };
+      const withName = await render({ logo });
+      expect(await render({ logo, hideSellerNameWithLogo: true }), template).toBe(withName - 1);
+      // Without a logo the option has no effect: the name stays in the header.
+      expect(await render({ hideSellerNameWithLogo: true }), template).toBe(await render({}));
+    }
+  });
+
   it('watermark and logo are rendered', async () => {
     const { pdf } = await renderInvoice(vm('01-simple-19-en16931'), {
       template: TemplateOptionsSchema.parse({ logo: { data: PNG_1X1, mime: 'image/png' }, footerText: 'Danke für Ihren Auftrag!' }),

@@ -247,6 +247,7 @@ Amounts and quantities may be numbers or strings (`'95.00'`); use strings for ex
   accentColor: '#rrggbb',                                   // default '#1f4e79'
   logo?: { data: Uint8Array | string /* base64 */, mime: 'image/png' | 'image/jpeg' },  // up to 2 MB; no SVG, no CMYK JPEG
   footerText?: string,                                      // up to 500 characters, below the master data
+  hideSellerNameWithLogo?: boolean,                         // with a logo: no seller name next to it in the header (sender line, footer and XML keep it)
   pageSize: 'A4',
   showPaymentQr: false,                                     // reserved, currently without effect
 }

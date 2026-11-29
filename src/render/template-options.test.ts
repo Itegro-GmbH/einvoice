@@ -9,6 +9,12 @@ describe('TemplateOptionsSchema', () => {
     expect(TEMPLATE_VERSION).toMatch(/^\d+$/);
   });
 
+  it('hideSellerNameWithLogo: optional boolean, absent by default (keeps the document ID of existing invoices)', () => {
+    expect(TemplateOptionsSchema.parse({ hideSellerNameWithLogo: true }).hideSellerNameWithLogo).toBe(true);
+    expect('hideSellerNameWithLogo' in TemplateOptionsSchema.parse({})).toBe(false);
+    expect(() => TemplateOptionsSchema.parse({ hideSellerNameWithLogo: 'yes' })).toThrow();
+  });
+
   it('accent color: only a 6-digit hex color, normalized to lower case', () => {
     expect(TemplateOptionsSchema.parse({ accentColor: '#A1B2C3' }).accentColor).toBe('#a1b2c3');
     expect(() => TemplateOptionsSchema.parse({ accentColor: '#abc' })).toThrow();

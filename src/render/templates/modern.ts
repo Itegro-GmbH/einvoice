@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { Document, Page, StyleSheet, View } from '@react-pdf/renderer';
 import { FONT_FAMILY } from '../fonts.js';
 import type { TemplateOptions } from '../template-options.js';
-import { Footer, h, LineTable, lines, Logo, T, Totals, V, Watermark } from './shared.js';
+import { Footer, h, LineTable, lines, Logo, showsSellerName, T, Totals, V, Watermark } from './shared.js';
 import type { Template, TemplateProps } from './types.js';
 
 const FS = 8.5;
@@ -95,7 +95,7 @@ export const modern: Template = ({ vm, options, watermark }) => {
       V(
         s.head,
         V(s.headLeft, T(s.title, vm.title), vm.precedingLine === undefined ? null : T(s.preceding, vm.precedingLine)),
-        V(s.headRight, h(Logo, { options, style: s.logo }), T(s.sellerName, vm.seller.name), ...lines(vm.seller.addressLines.slice(1), s.sellerLine)),
+        V(s.headRight, h(Logo, { options, style: s.logo }), showsSellerName(options) ? T(s.sellerName, vm.seller.name) : null, ...lines(vm.seller.addressLines.slice(1), s.sellerLine)),
       ),
       V(
         s.columns,

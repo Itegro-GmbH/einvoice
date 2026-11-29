@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Template option `hideSellerNameWithLogo`: when a logo is given, the page header no longer prints
+  the seller name next to it (for logos that already show the company name). The sender line, the
+  footer and the XML keep the name. The option is absent by default, so the output and the
+  document ID of every existing invoice stay byte-identical.
+
 ## [0.1.0] - 2026-10-27
 
 First public release. The library was developed as an internal module and is now published as a

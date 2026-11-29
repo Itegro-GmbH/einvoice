@@ -65,6 +65,14 @@ export const TemplateOptionsSchema = z.strictObject({
   /** Switch only (reserved for a GiroCode/EPC payment QR). Currently has no effect. */
   showPaymentQr: z.boolean().default(false),
   footerText: z.string().trim().min(1).max(500).optional(),
+  /**
+   * When a logo is given and this is `true`, the seller name is not printed next to the logo in the
+   * page header (for logos that already contain the company name). The seller name stays in the
+   * sender line, the footer and the XML. Optional without a default on purpose: absent, it is not
+   * part of the parsed options, so `templateOptionsFingerprint` and therefore the document ID of
+   * every existing invoice stay unchanged.
+   */
+  hideSellerNameWithLogo: z.boolean().optional(),
   pageSize: z.literal('A4').default('A4'),
 });
 
