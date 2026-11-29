@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
 - Template option `hideSellerNameWithLogo`: when a logo is given, the page header no longer prints
@@ -47,5 +49,6 @@ standalone package.
 - The Factur-X rule sets are not shipped because their publishers do not grant a redistribution
   license; see the README section "Factur-X rule sets".
 
-[Unreleased]: https://github.com/Itegro-GmbH/einvoice/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Itegro-GmbH/einvoice/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Itegro-GmbH/einvoice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Itegro-GmbH/einvoice/releases/tag/v0.1.0
