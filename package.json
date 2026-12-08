@@ -1,6 +1,6 @@
 {
   "name": "@itegro/einvoice",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Generate and validate EN 16931 e-invoices (ZUGFeRD, Factur-X, XRechnung): cent-exact calculation, CII XML, Schematron validation, PDF/A-3B with embedded XML.",
   "keywords": [
     "zugferd",
