@@ -10,7 +10,7 @@ describe('rule catalog', () => {
 
   it('IDs follow the known namespaces', () => {
     for (const r of RULES) {
-      expect(r.id, r.id).toMatch(/^(BR(-[A-Z]+)?-\d{1,2}(-[a-z])?|BR-DE-\d{1,2}(-[a-z])?|IF-(WARN|DEC|PAY|VAT|XR|PROFILE)-\d{3})$/);
+      expect(r.id, r.id).toMatch(/^(BR(-[A-Z]+)?-\d{1,2}(-[a-z])?|BR-DE-\d{1,2}(-[a-z])?|IF-(WARN|DEC|PAY|VAT|XR|PROFILE|GROSS)-\d{3})$/);
     }
   });
 

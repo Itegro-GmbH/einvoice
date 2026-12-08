@@ -1,0 +1,130 @@
+{
+  "profile": "en16931",
+  "number": "RE-2026-00015",
+  "issueDate": "2026-09-12",
+  "dueDate": "2026-09-26",
+  "deliveryDate": "2026-09-10",
+  "buyerReference": "BESTELL-4711",
+  "notes": [
+    "Alle Preise inklusive Umsatzsteuer."
+  ],
+  "seller": {
+    "name": "Musterwerk GmbH",
+    "address": {
+      "street": "Industriestraße 12",
+      "city": "Stuttgart",
+      "postalCode": "70565",
+      "country": "DE"
+    },
+    "vatId": "DE123456789",
+    "taxNumber": "93815/08152",
+    "legalRegistration": {
+      "id": "HRB 12345",
+      "scheme": "0002"
+    },
+    "contact": {
+      "name": "Erika Muster",
+      "phone": "+49 711 123456-0",
+      "email": "rechnung@musterwerk.example"
+    },
+    "electronicAddress": {
+      "scheme": "EM",
+      "value": "rechnung@musterwerk.example"
+    }
+  },
+  "buyer": {
+    "name": "Beispiel & Söhne KG",
+    "address": {
+      "street": "Hauptstraße 1",
+      "street2": "Hinterhaus",
+      "city": "Berlin",
+      "postalCode": "10115",
+      "country": "DE"
+    },
+    "vatId": "DE987654321",
+    "electronicAddress": {
+      "scheme": "EM",
+      "value": "einkauf@beispiel.example"
+    },
+    "orderReference": "PO-2026-77"
+  },
+  "payment": {
+    "means": "transfer",
+    "iban": "DE89370400440532013000",
+    "bic": "COBADEFFXXX",
+    "accountHolder": "Musterwerk GmbH",
+    "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+    "reference": "RE-2026-00015"
+  },
+  "prices": "gross",
+  "lines": [
+    {
+      "name": "Menü Festtag",
+      "quantity": 4,
+      "unit": "Stück",
+      "unitPrice": "38.90",
+      "vat": {
+        "category": "S",
+        "rate": 7
+      }
+    },
+    {
+      "name": "Getränkepauschale",
+      "quantity": 4,
+      "unit": "Stück",
+      "unitPrice": "24.50",
+      "vat": {
+        "category": "S",
+        "rate": 19
+      }
+    },
+    {
+      "name": "Espresso",
+      "quantity": 3,
+      "unit": "Stück",
+      "unitPrice": "2.80",
+      "vat": {
+        "category": "S",
+        "rate": 19
+      }
+    },
+    {
+      "name": "Kinderteller",
+      "quantity": 1,
+      "unit": "Stück",
+      "unitPrice": "9.99",
+      "vat": {
+        "category": "S",
+        "rate": 7
+      },
+      "allowances": [
+        {
+          "percent": 10,
+          "reason": "Familienrabatt",
+          "reasonCode": "95"
+        }
+      ]
+    },
+    {
+      "name": "Raummiete",
+      "quantity": 1,
+      "unit": "Pauschale",
+      "unitPrice": "0.03",
+      "vat": {
+        "category": "S",
+        "rate": 19
+      }
+    }
+  ],
+  "allowances": [
+    {
+      "amount": "10.00",
+      "reason": "Gutschein",
+      "reasonCode": "95",
+      "vat": {
+        "category": "S",
+        "rate": 19
+      }
+    }
+  ]
+}

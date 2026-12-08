@@ -28,9 +28,11 @@
  *   BT-113 = prepaidAmount       BT-114 = roundingAmount   BT-115 = BT-112 - BT-113 + BT-114
  *
  * By construction, sum(BT-116) = BT-109 exactly (BR-S-08 and similar).
+ *
+ * Gross mode (`prices: 'gross'`) has its own calculation, see `gross.ts`.
  */
 import { HUNDRED, ZERO, round2, sum, type Decimal } from '../money/index.js';
-import { VAT_CATEGORIES, type VatCategory } from '../model/input.js';
+import type { VatCategory } from '../model/input.js';
 import type {
   CalculatedDocumentAllowanceCharge,
   CalculatedInvoice,
@@ -40,18 +42,15 @@ import type {
   VatBreakdownEntry,
 } from '../model/calculated.js';
 import type {
-  AllowanceChargeValue,
   NormalizedDocumentAllowanceCharge,
   NormalizedInvoice,
   NormalizedLine,
   NormalizedLineAllowanceCharge,
 } from '../model/normalized.js';
+import { calculateGross } from './gross.js';
+import { Groups, resolveAmount } from './shared.js';
 
 export type { CalculatedInvoice } from '../model/calculated.js';
-
-function resolveAmount(value: AllowanceChargeValue, base: Decimal): Decimal {
-  return value.kind === 'amount' ? round2(value.amount) : round2(base.times(value.percent).div(HUNDRED));
-}
 
 function calculateLineAllowanceCharge(ac: NormalizedLineAllowanceCharge, gross: Decimal): CalculatedLineAllowanceCharge {
   return { ...ac, amount: resolveAmount(ac.value, gross) };
@@ -69,11 +68,6 @@ function calculateLine(line: NormalizedLine): CalculatedLine {
   return { ...line, allowances, charges, grossAmount: gross, netAmount: net };
 }
 
-/** Key for grouping by (category, rate). Decimal.toString() is canonical ("19" == "19.0"). */
-function groupKey(category: VatCategory, rate: Decimal): string {
-  return `${category}|${rate.toString()}`;
-}
-
 interface Group {
   category: VatCategory;
   rate: Decimal;
@@ -82,37 +76,15 @@ interface Group {
   charges: Decimal;
 }
 
-class Groups {
-  private readonly map = new Map<string, Group>();
-
-  get(category: VatCategory, rate: Decimal): Group {
-    const key = groupKey(category, rate);
-    let g = this.map.get(key);
-    if (g === undefined) {
-      g = { category, rate, lineNet: ZERO, allowances: ZERO, charges: ZERO };
-      this.map.set(key, g);
-    }
-    return g;
-  }
-
-  /** Fixed order: category in code-list order (S, Z, E, AE, K, G, O, L, M), then rate ascending. */
-  sorted(): Group[] {
-    const order = new Map<VatCategory, number>(VAT_CATEGORIES.map((c, i) => [c, i]));
-    return [...this.map.values()].sort((a, b) => {
-      const byCategory = (order.get(a.category) ?? 0) - (order.get(b.category) ?? 0);
-      return byCategory !== 0 ? byCategory : a.rate.comparedTo(b.rate);
-    });
-  }
-}
-
 function calculateDocumentAllowanceCharge(ac: NormalizedDocumentAllowanceCharge, base: Decimal): CalculatedDocumentAllowanceCharge {
   return { ...ac, amount: resolveAmount(ac.value, base), baseAmount: base };
 }
 
 export function calculate(invoice: NormalizedInvoice): CalculatedInvoice {
+  if (invoice.prices === 'gross') return calculateGross(invoice);
   const lines = invoice.lines.map(calculateLine);
 
-  const groups = new Groups();
+  const groups = new Groups<Group>((category, rate) => ({ category, rate, lineNet: ZERO, allowances: ZERO, charges: ZERO }));
   for (const line of lines) {
     const g = groups.get(line.vat.category, line.vat.rate);
     g.lineNet = g.lineNet.plus(line.netAmount);

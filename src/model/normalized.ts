@@ -7,7 +7,7 @@
  * - Still NO totals; those come exclusively from `calculate()`.
  */
 import type { Decimal } from '../money/index.js';
-import type { Profile, VatCategory } from './input.js';
+import type { PriceMode, Profile, VatCategory } from './input.js';
 
 export type InvoiceTypeCode = '380' | '381' | '384';
 
@@ -110,7 +110,7 @@ export interface NormalizedLine {
   quantity: Decimal;
   /** BT-130, UN/ECE Rec. 20 */
   unitCode: string;
-  /** BT-146, net unit price, up to 4 decimal places */
+  /** BT-146, net unit price, up to 4 decimal places. In gross mode (`prices: 'gross'`) the unit price including VAT, as given. */
   unitPrice: Decimal;
   /** BT-149, default 1 */
   priceBaseQuantity: Decimal;
@@ -149,6 +149,11 @@ export interface NormalizedInvoice {
   dueDate?: string;
   /** BT-5 */
   currency: string;
+  /**
+   * Price mode. Only present (`'gross'`) when the input asked for VAT-inclusive prices; absent means
+   * net prices, so net invoices keep exactly their previous shape.
+   */
+  prices?: PriceMode;
   /** BG-13, delivery (date BT-72, address BG-15, recipient BT-70) */
   delivery?: NormalizedDelivery;
   /** BT-73 */

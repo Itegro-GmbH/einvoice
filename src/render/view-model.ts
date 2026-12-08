@@ -4,7 +4,7 @@
  */
 import type { CalculatedDocumentAllowanceCharge, CalculatedInvoice, CalculatedLineAllowanceCharge, VatBreakdownEntry } from '../model/calculated.js';
 import type { NormalizedAddress, NormalizedParty, NormalizedPayment } from '../model/normalized.js';
-import { D, type Decimal } from '../money/index.js';
+import { D, sum, type Decimal } from '../money/index.js';
 import { fill, fmtDate, fmtIban, fmtMoney, fmtPercent, fmtQuantity, unitName } from './format.js';
 import { de, type Texts } from './i18n/de.js';
 
@@ -37,8 +37,10 @@ export interface LineView {
   description?: string;
   quantity: string;
   unit: string;
+  /** Net unit price; in gross mode (`prices: 'gross'`) the unit price including VAT. */
   unitPrice: string;
   vat: string;
+  /** Line net amount; in gross mode the line amount including VAT (see `InvoiceViewModel.lineColumns`). */
   netAmount: string;
   /** Allowances/charges of the line, price base quantity ≠ 1. */
   notes: string[];
@@ -62,6 +64,11 @@ export interface InvoiceViewModel {
   buyer: PartyView;
   delivery?: PartyView;
   infoRows: InfoRow[];
+  /**
+   * Gross mode only: header labels of the unit price and amount columns, which then show amounts
+   * including VAT. Absent in net mode (the templates use the default labels).
+   */
+  lineColumns?: { unitPrice: string; amount: string };
   lines: LineView[];
   totals: TotalRow[];
   /** Notes on tax exemption/reverse charge, below the totals block. */
@@ -111,7 +118,7 @@ function lineNotes(inv: CalculatedInvoice, line: CalculatedInvoice['lines'][numb
         fill(template, {
           reason: item.reason ?? defaultReason,
           percent: percentSuffix(item.value),
-          amount: fmtMoney(item.amount.times(sign), inv.currency),
+          amount: fmtMoney((item.amountInclVat ?? item.amount).times(sign), inv.currency),
         }),
       );
     }
@@ -131,13 +138,20 @@ function totals(inv: CalculatedInvoice, texts: Texts): TotalRow[] {
   const rows: TotalRow[] = [];
   const t = inv.totals;
   const hasDocAc = inv.allowances.length > 0 || inv.charges.length > 0;
+  // Gross mode: the lines show amounts including VAT, so their sum and the document level
+  // allowances/charges do as well; from the net total on, the block is the same as in net mode.
+  const gross = inv.prices === 'gross';
   if (hasDocAc) {
-    rows.push({ label: texts.lineTotal, value: money(t.lineTotal) });
+    rows.push(
+      gross
+        ? { label: texts.lineTotalGross, value: money(sum(inv.lines.map((l) => l.amountInclVat ?? l.netAmount))) }
+        : { label: texts.lineTotal, value: money(t.lineTotal) },
+    );
     const docAc = (items: CalculatedDocumentAllowanceCharge[], template: string, defaultReason: string, sign: -1 | 1): void => {
       for (const item of items) {
         rows.push({
           label: fill(template, { reason: item.reason ?? defaultReason, percent: percentSuffix(item.value) }),
-          value: money(item.amount.times(sign)),
+          value: money((gross ? (item.amountInclVat ?? item.amount) : item.amount).times(sign)),
         });
       }
     };
@@ -311,9 +325,9 @@ export function toViewModel(inv: CalculatedInvoice, options: ViewModelOptions = 
         name: l.name,
         quantity: fmtQuantity(l.quantity),
         unit: unitName(l.unitCode, texts),
-        unitPrice: fmtMoney(l.unitPrice, inv.currency),
+        unitPrice: fmtMoney(l.unitPriceInclVat ?? l.unitPrice, inv.currency),
         vat: vatCell(l),
-        netAmount: fmtMoney(l.netAmount, inv.currency),
+        netAmount: fmtMoney(l.amountInclVat ?? l.netAmount, inv.currency),
         notes: lineNotes(inv, l, texts),
       };
       if (l.description !== undefined) line.description = l.description;
@@ -325,6 +339,7 @@ export function toViewModel(inv: CalculatedInvoice, options: ViewModelOptions = 
     footerColumns: footerColumns(inv, texts),
     embeddedNote: fill(texts.embeddedNote, { profile: texts.profileNames[inv.profile] }),
   };
+  if (inv.prices === 'gross') vm.lineColumns = { unitPrice: texts.colUnitPriceGross, amount: texts.colGross };
   const preceding = precedingLine(inv, texts);
   if (preceding !== undefined) vm.precedingLine = preceding;
   const pay = payment(inv, texts);

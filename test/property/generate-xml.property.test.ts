@@ -2,11 +2,13 @@
  * Property test light: random, business-valid invoices (category S only) → `generateXml` must
  * not throw, and the Schematron output validation (EN 16931 + Factur-X EN16931) finds 0 errors.
  * Runtime: ~50 runs × 2 rule sets at ~50–150 ms each, deliberately below the 60 s limit.
- * Additionally 10 invoices through `generate()` (rendering + PDF/A-3, without Schematron/veraPDF).
+ * The same in gross mode (`prices: 'gross'`). Additionally 10 invoices through `generate()` (rendering
+ * + PDF/A-3, without Schematron/veraPDF).
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { generateXml, generate, extractXml, validate, calculate, normalize } from '../../src/index.js';
+import { D } from '../../src/money/index.js';
 import { validInvoiceInputArb } from '../arbitraries.js';
 
 const NUM_RUNS = 50;
@@ -30,6 +32,24 @@ describe('generateXml – Eigenschaften (fast-check)', () => {
         // Our own invoices must never produce a passed-through Schematron warning (not even SCH-PEPPOL-EN16931-R008
         // any more: it is suppressed by IF-WARN-002 or periodStart/periodEnd).
         expect(warnings.filter((w) => w.code.startsWith('SCH-'))).toEqual([]);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  }, 120_000);
+
+  it('random invoices in gross mode (prices: "gross") pass validate() and Schematron with 0 errors, total = sum of the gross amounts', async () => {
+    await fc.assert(
+      fc.asyncProperty(validInvoiceInputArb, async (net) => {
+        const input = { ...net, prices: 'gross' as const };
+        const calculated = calculate(normalize(input));
+        expect(validate(calculated).violations).toEqual([]);
+        const { warnings } = await generateXml(input);
+        expect(warnings.filter((w) => w.code.startsWith('SCH-'))).toEqual([]);
+        const gross = calculated.lines
+          .reduce((acc, l) => acc.plus(l.amountInclVat!), D(0))
+          .minus(calculated.allowances.reduce((acc, a) => acc.plus(a.amountInclVat!), D(0)))
+          .plus(calculated.charges.reduce((acc, c) => acc.plus(c.amountInclVat!), D(0)));
+        expect(calculated.totals.taxInclusiveAmount.toFixed(2)).toBe(gross.toFixed(2));
       }),
       { numRuns: NUM_RUNS },
     );

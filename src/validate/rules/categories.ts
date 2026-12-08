@@ -11,7 +11,7 @@
 import type { CalculatedInvoice, VatBreakdownEntry } from '../../model/calculated.js';
 import type { VatCategory } from '../../model/input.js';
 import type { NormalizedVat } from '../../model/normalized.js';
-import { HUNDRED, round2, sum, type Decimal } from '../../money/index.js';
+import { D, HUNDRED, round2, sum, type Decimal } from '../../money/index.js';
 import { fmtAmount, fmtRate } from '../format.js';
 import type { Finding, Rule, RuleContext } from '../types.js';
 import { blank } from './document.js';
@@ -369,14 +369,25 @@ const IC_RULES: readonly Rule[] = [
 
 // ---------------------------------------------------------------------------------------------
 // BR-CO-17: tax amount = taxable amount x rate / 100, rounded commercially (all categories)
+//
+// Net mode: exact. Gross mode (`prices: 'gross'`): BT-117 is the group's gross minus BT-116, which can
+// differ from round2(BT-116 x rate / 100) by one cent (gross 0.03 at 19 %: BT-116 0.03, BT-117 0.00,
+// the formula gives 0.01). The official EN 16931 rule tolerates that: its test is
+//   abs(BT-117) - 1 <= round(abs(BT-116) x rate / 100 x 100) div 100 <= abs(BT-117) + 1
+// in currency units, i.e. +/- 1.00 (not 1 cent). We stay far stricter and accept exactly the one cent
+// the gross calculation can produce (|deviation| < 0.005 x (1 + rate / 100) + 0.005, i.e. at most
+// 0.01 for any rate up to 100 %), and only in gross mode.
 
-const CO17: Rule = rule('BR-CO-17', 'BT-117', 'Tax amount per breakdown group = taxable amount x rate / 100, rounded to 2 decimal places.', ({ invoice, report }) => {
+const GROSS_TOLERANCE = D('0.01');
+
+const CO17: Rule = rule('BR-CO-17', 'BT-117', 'Tax amount per breakdown group = taxable amount x rate / 100, rounded to 2 decimal places (gross mode: +/- 0.01).', ({ invoice, report }) => {
+  const tolerance = invoice.prices === 'gross' ? GROSS_TOLERANCE : D(0);
   invoice.vatBreakdown.forEach((b, i) => {
     const expected = round2(b.taxableAmount.times(b.rate).div(HUNDRED));
-    if (!b.taxAmount.eq(expected)) {
+    if (b.taxAmount.minus(expected).abs().gt(tolerance)) {
       report({
         path: `vatBreakdown[${String(i)}].taxAmount`,
-        message: `Tax amount ${fmtAmount(b.taxAmount)} does not match the taxable amount ${fmtAmount(b.taxableAmount)} at ${fmtRate(b.rate)} (expected: ${fmtAmount(expected)}).`,
+        message: `Tax amount ${fmtAmount(b.taxAmount)} does not match the taxable amount ${fmtAmount(b.taxableAmount)} at ${fmtRate(b.rate)} (expected: ${fmtAmount(expected)}${tolerance.isZero() ? '' : ` +/- ${fmtAmount(tolerance)}`}).`,
         hint: 'VAT is calculated per category on the total, not added up per line item.',
       });
     }

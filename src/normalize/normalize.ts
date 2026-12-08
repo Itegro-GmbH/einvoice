@@ -354,6 +354,7 @@ export function normalize(input: InvoiceInput | unknown): NormalizedInvoice {
     prepaidAmount: c.optionalAmount(parsed.prepaidAmount, 'prepaidAmount', 'BT-113', ZERO),
     roundingAmount: c.optionalAmount(parsed.roundingAmount, 'roundingAmount', 'BT-114', ZERO),
   };
+  if (parsed.prices === 'gross') out.prices = 'gross';
   withOptional(out, 'dueDate', parsed.dueDate);
   withOptional(out, 'delivery', normalizeDelivery(c, parsed));
   withOptional(out, 'periodStart', parsed.periodStart);

@@ -128,9 +128,9 @@ export function LineTable({ vm, styles }: { vm: InvoiceViewModel; styles: TableS
       headCell(COLS.name, t.colName),
       headCell(COLS.qty, t.colQuantity),
       headCell(COLS.unit, t.colUnit),
-      headCell(COLS.price, t.colUnitPrice),
+      headCell(COLS.price, vm.lineColumns?.unitPrice ?? t.colUnitPrice),
       headCell(COLS.vat, t.colVat),
-      headCell(COLS.net, t.colNet),
+      headCell(COLS.net, vm.lineColumns?.amount ?? t.colNet),
     ),
     ...vm.lines.map(row),
   );

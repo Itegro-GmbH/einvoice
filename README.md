@@ -26,7 +26,7 @@ Originally developed for RechnuFix. It is now maintained as a standalone open so
 - [Factur-X rule sets](#factur-x-rule-sets)
 - [Quick start](#quick-start)
 - [API](#api)
-- [Input model](#input-model)
+- [Input model](#input-model) (and [gross prices](#gross-prices))
 - [Templates and options](#templates-and-options)
 - [XRechnung](#xrechnung)
 - [Errors and warnings](#errors-and-warnings)
@@ -50,7 +50,7 @@ TypeScript users who do not use React elsewhere also need `@types/react` (an opt
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.2.0" } }
+{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.3.0" } }
 ```
 
 npm resolves the newest matching `v0.x.y` tag, clones the repository and builds the package on your machine (the `prepare` script runs `tsc`; it needs no network access of its own and no extra tools). The downside: installation takes longer (the repository's dev dependencies are installed to build it, typically 10 to 60 seconds) and needs a complete Node environment with a writable temp directory. Your lockfile pins the exact commit.
@@ -61,7 +61,7 @@ Every release has the exact tarball from `npm pack` attached:
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.2.0/itegro-einvoice-0.2.0.tgz" } }
+{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.3.0/itegro-einvoice-0.3.0.tgz" } }
 ```
 
 Nothing is built at install time, so this suits slim container images. Your lockfile records the file's integrity hash. Updates are manual: change the URL to the new version.
@@ -230,14 +230,45 @@ if (embedded) {
 | `profile` | `basic`, `en16931` (default), `extended`, `xrechnung` |
 | `number`, `issueDate` (`YYYY-MM-DD`), `dueDate`, `currency` (default `EUR`) | |
 | `type` | `invoice` / `380` (default), `credit-note` / `381`, `correction` / `384` (then `precedingInvoices` is expected) |
+| `prices` | `net` (default): `unitPrice` and allowance/charge amounts are net. `gross`: they include VAT, see [Gross prices](#gross-prices) |
 | `deliveryDate` or `delivery`, `periodStart` / `periodEnd` | Without a delivery date or period you get warning `IF-WARN-002` (German VAT law, Section 14 UStG) |
 | `seller`, `buyer` | `name`, `address`, `vatId`, `taxNumber` (seller), `legalRegistration`, `contact`, `electronicAddress`, `orderReference` (buyer) |
 | `payment` | `means`: `transfer`, `sepa-direct-debit`, `card`, `cash` or a UNTDID 4461 code; `iban`, `bic`, `accountHolder`, `terms`, `reference`, direct debit fields |
-| `lines[]` | `name`, `quantity`, `unit` (alias like `hour`, `piece`, or a UN/ECE Rec. 20 code like `HUR`), `unitPrice` (up to 4 decimals), `vat: { category, rate }`, line `allowances` / `charges` |
+| `lines[]` | `name`, `quantity`, `unit` (alias like `hour`, `piece`, or a UN/ECE Rec. 20 code like `HUR`), `unitPrice` (up to 4 decimals; net, or including VAT with `prices: 'gross'`), `priceBaseQuantity`, `vat: { category, rate }`, line `allowances` / `charges` |
 | `allowances`, `charges` | Document level, each with a `vat` category |
 | `prepaidAmount`, `roundingAmount`, `notes`, `buyerReference` | |
 
 Amounts and quantities may be numbers or strings (`'95.00'`); use strings for exact decimals. VAT categories: `S`, `Z`, `E`, `AE` (reverse charge), `K` (intra-community), `G`, `O`, `L`, `M`. The full types are in `dist/model/input.d.ts` (`InvoiceInput`, `LineInput`, `PartyInput`, ...).
+
+### Gross prices
+
+Shops, restaurants and booking systems usually know the price including VAT. Converting it to net
+and adding the VAT back does not always give the same amount: with net = round(gross / 1.19) and
+VAT = round(net x 0.19), about 16 % of the amounts between 0.01 and 1000.00 come back one cent off at
+19 % (about 6.5 % at 7 %); 0.03 becomes 0.04. Set `prices: 'gross'` and pass the prices as they are:
+
+```js
+const { xml, pdf } = await generate({
+  ...input,
+  prices: 'gross',
+  lines: [
+    { name: 'Menu', quantity: 1, unit: 'piece', unitPrice: '10.00', vat: { category: 'S', rate: 19 } },
+  ],
+});
+// Net 8.40 + VAT 1.60 = total 10.00 (BT-109, BT-110, BT-112); amount due 10.00, no rounding amount.
+```
+
+What `prices: 'gross'` means and does:
+
+- **Everything on the document is gross**: every line's `unitPrice`, line allowances/charges and document level allowances/charges include VAT (percentages apply to gross amounts). The mode is a document setting, not a line setting, because the net amount of a VAT breakdown group is derived from the group's gross total; a group mixing net and gross lines would have no single correct way to round. Net mode (the default) is unchanged, byte for byte.
+- **Per VAT breakdown group** (category and rate): gross = sum of the gross line amounts minus allowances plus charges; taxable amount BT-116 = round(gross / (1 + rate)); VAT BT-117 = gross - BT-116. So the total with VAT (BT-112) and the amount due (BT-115, before a prepaid amount) are exactly the sum of your gross amounts.
+- **Line net amounts** (BT-131) are distributed so that they add up exactly to the group's net amount: each starts at round(line gross / (1 + rate)); a missing or surplus cent goes to the line that was rounded down (or up) the most, ties to the larger line, then the earlier one. Deterministic, and mirrored for negative quantities.
+- **Net unit price** (BT-146, up to 4 decimals): derived from the line amount (quantity x BT-146 matches BT-131), or, for lines with line allowances/charges or a quantity below the price base quantity, the gross price divided by (1 + rate). Document level allowances/charges are converted to net amounts of their own VAT group.
+- **BR-CO-17**: BT-117 can differ from round(BT-116 x rate) by one cent (0.03 gross at 19 %: net 0.03, VAT 0.00). The official EN 16931 Schematron accepts this; its test tolerates a difference of 1 (one currency unit, not one cent). The library's own check stays strict: one cent, and only in gross mode. `IF-GROSS-001` checks that the totals still add up to the gross amounts.
+- **PDF**: the line table shows the gross unit price and the gross line amount under the headings "Einzelpreis (brutto)" and "Betrag (brutto)", document level allowances/charges with their gross amounts; the totals block shows the net total and the VAT per rate as usual.
+- **XRechnung, large quantities**: the XRechnung rule set recomputes BT-131 from quantity x BT-146 with a tolerance of 0.02 (PEPPOL-EN16931-R120, a warning). A 4-decimal net price cannot always meet it for very large quantities at small prices (1500 x 0.45 gross); you then get the warning `SCH-PEPPOL-EN16931-R120`, not an error. A price per 100 units (`priceBaseQuantity: 100`) avoids it.
+
+**Legal basis (Germany).** Under § 10 Abs. 1 UStG the tax is computed from the consideration actually paid: the Entgelt is everything the recipient pays minus the VAT. The tax is determined per rate, to the cent and commercially rounded (UStAE 14.5 Abs. 20), which is exactly what gross mode does: per rate, VAT = round(gross x rate / (100 + rate)) (19/119, 7/107) and net = gross - VAT (for amounts in whole cents this is identical to the formula above, see the tests). The invoice states per rate the net amount (Entgelt), the rate and the tax amount (§ 14 Abs. 4 Nr. 7 and 8 UStG), both in the structured part (VAT breakdown BG-23) and on the PDF. The EN 16931 model is net-based; its rule BR-CO-17 (official tolerance: one currency unit) accepts the difference of at most one cent to round(net x rate). The BMF letter of 15.10.2026 names exactly this rounding conflict for invoices with gross prices and allows, until 31.12.2027, totals per rate in the structured part with the lines in an embedded annex. This library does not need that relief: its structured part carries full lines that add up exactly. This is not tax advice; check your invoices with your tax advisor (see the [Disclaimer](#disclaimer)).
 
 ## Templates and options
 
@@ -298,7 +329,7 @@ try {
 // ]
 ```
 
-Each violation has `rule`, `path` (a path in your input, never an XPath), `message` with concrete values, optionally `businessTerm` and `hint`. Rule namespaces: `BR-*` (EN 16931), `BR-DE-*` (XRechnung), `IF-SCHEMA-*` (input structure), `IF-NORM-*` (normalization), `IF-PROFILE-*`, `IF-PAY-*`, `IF-TEMPLATE-*`. A Schematron error on the generated XML should never happen; if it does it is thrown with the Schematron rule ID and the hint "Internal serialization error, please report this".
+Each violation has `rule`, `path` (a path in your input, never an XPath), `message` with concrete values, optionally `businessTerm` and `hint`. Rule namespaces: `BR-*` (EN 16931), `BR-DE-*` (XRechnung), `IF-SCHEMA-*` (input structure), `IF-NORM-*` (normalization), `IF-PROFILE-*`, `IF-PAY-*`, `IF-GROSS-*` (gross mode), `IF-TEMPLATE-*`. A Schematron error on the generated XML should never happen; if it does it is thrown with the Schematron rule ID and the hint "Internal serialization error, please report this".
 
 **Warnings** (`warnings: Warning[]`, `{ code, path, businessTerm?, message, hint?, xpath? }`) never prevent generation: `IF-WARN-*` for questionable content (for example a missing delivery date, `IF-WARN-002`), `IF-WARN-100` for a missing Factur-X rule set, and `SCH-<rule id>` for Schematron warnings. `path` is always an input path or `''` for the invoice as a whole.
 
