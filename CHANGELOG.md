@@ -19,6 +19,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - PDF in gross mode: the line table shows gross unit prices and gross line amounts
   ("Einzelpreis (brutto)", "Betrag (brutto)"); the VAT breakdown is shown as usual.
 - Rule `IF-GROSS-001`: in gross mode the totals add up to the gross amounts.
+- Gross mode computes the tax per rate as German VAT law does (§ 10 Abs. 1 UStG, UStAE 14.5 Abs. 20:
+  round(gross x rate / (100 + rate)), net = gross - tax), proven for every amount up to 1000.00; README
+  paragraph "Legal basis (Germany)".
 - Optional fields on the calculated model for gross mode: `prices` on the invoice,
   `unitPriceInclVat` and `amountInclVat` on lines, `amountInclVat` on allowances/charges and on
   VAT breakdown entries; `lineColumns` on the view model.

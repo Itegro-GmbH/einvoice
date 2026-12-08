@@ -195,6 +195,53 @@ describe('calculate – gross mode, mixed invoices', () => {
   });
 });
 
+describe('calculate – gross mode, tax as German VAT law computes it', () => {
+  // § 10 Abs. 1 UStG: the consideration (Entgelt) is everything the recipient pays minus the VAT, so the
+  // tax is taken out of the gross amount: VAT = round_half_up(G x rate / (100 + rate)) (19/119, 7/107),
+  // stated to the cent and commercially rounded (UStAE 14.5 Abs. 20); net = G - VAT.
+  // The library computes net = round(G / (1 + rate / 100)) and VAT = G - net. Both agree for every
+  // amount in whole cents: an exact .5 tie would need G x 19 x 2 (resp. G x 7 x 2) in cents to be an odd
+  // multiple of 119 (resp. 107), impossible since 119 and 107 are coprime to 200 (and to 19 / 7), and
+  // without a tie round(G - x) = G - round(x). The tests prove it for every amount up to 1000.00.
+  const lawTax = (gross: Decimal, rate: Decimal): Decimal => round2(gross.times(rate).div(HUNDRED.plus(rate)));
+
+  for (const rate of [19, 7]) {
+    it(`every gross amount 0.01 … 1000.00 at ${String(rate)} %: BT-117 = round_half_up(G x ${String(rate)}/${String(100 + rate)}), BT-116 = G − BT-117`, () => {
+      const template = normalize(grossInvoice([line('1.00', rate)]));
+      const r = D(rate);
+      const failures: string[] = [];
+      for (let cents = 1; cents <= 100_000; cents++) {
+        const gross = D(cents).div(100);
+        const c = calculate({ ...template, lines: [{ ...template.lines[0]!, unitPrice: gross }] });
+        const b = c.vatBreakdown[0]!;
+        const tax = lawTax(gross, r);
+        if (!b.taxAmount.eq(tax) || !b.taxableAmount.eq(gross.minus(tax))) failures.push(gross.toFixed(2));
+      }
+      expect(failures).toEqual([]);
+    }, 120_000);
+  }
+
+  it('the groups of a mixed invoice (lines, quantities, line and document allowances/charges, 7 % and 19 %)', () => {
+    const c = calculate(
+      normalize(
+        grossInvoice(
+          [line('3.33', 19, 3), line('12.90', 7, 2), line('0.03', 19, 7), line('49.99', 19, '1.5', { allowances: [{ percent: 10 }] }), line('2.20', 7, 4)],
+          {
+            allowances: [{ percent: 5, reason: 'Rabatt', vat: { category: 'S', rate: 19 } }],
+            charges: [{ amount: '4.90', reason: 'Versand', vat: { category: 'S', rate: 7 } }],
+          },
+        ),
+      ),
+    );
+    expect(c.vatBreakdown).toHaveLength(2);
+    for (const b of c.vatBreakdown) {
+      const g = b.amountInclVat!;
+      expect(fixed2(b.taxAmount)).toBe(fixed2(lawTax(g, b.rate)));
+      expect(fixed2(b.taxableAmount)).toBe(fixed2(g.minus(lawTax(g, b.rate))));
+    }
+  });
+});
+
 describe('validate – gross mode', () => {
   it('checks the given gross price (BR-27 negative, IF-DEC-001 more than 4 decimals)', () => {
     const neg = validate(calculate(normalize(grossInvoice([line('-1.00', 19)])))).violations.map((v) => v.rule);
