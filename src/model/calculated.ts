@@ -12,24 +12,38 @@ import type {
 } from './normalized.js';
 
 export interface CalculatedLineAllowanceCharge extends NormalizedLineAllowanceCharge {
-  /** BT-136 / BT-141, resolved amount, 2 decimal places. */
+  /** BT-136 / BT-141, resolved amount, 2 decimal places (net, also in gross mode). */
   amount: Decimal;
+  /** Gross mode only: the resolved amount including VAT, 2 decimal places, as shown on the PDF. */
+  amountInclVat?: Decimal;
 }
 
 export interface CalculatedDocumentAllowanceCharge extends NormalizedDocumentAllowanceCharge {
-  /** BT-92 / BT-99, resolved amount, 2 decimal places. */
+  /** BT-92 / BT-99, resolved amount, 2 decimal places (net, also in gross mode). */
   amount: Decimal;
-  /** BT-93 / BT-100, base for percentage allowances/charges (sum of lines of this category/rate). */
+  /**
+   * BT-93 / BT-100, base for percentage allowances/charges (sum of lines of this category/rate).
+   * In gross mode the net equivalent of the gross line sum, rounded to 2 decimal places.
+   */
   baseAmount: Decimal;
+  /** Gross mode only: the resolved amount including VAT, 2 decimal places. */
+  amountInclVat?: Decimal;
 }
 
 export interface CalculatedLine extends Omit<NormalizedLine, 'allowances' | 'charges'> {
   allowances: CalculatedLineAllowanceCharge[];
   charges: CalculatedLineAllowanceCharge[];
-  /** quantity x unitPrice / priceBaseQuantity, unrounded (basis for BT-137/BT-142). */
+  /**
+   * quantity x unitPrice / priceBaseQuantity, unrounded (basis for BT-137/BT-142). "Gross" in the
+   * EN 16931 sense of "before line allowances/charges", always without VAT.
+   */
   grossAmount: Decimal;
   /** BT-131, line net amount, 2 decimal places. */
   netAmount: Decimal;
+  /** Gross mode only: the unit price including VAT as given in the input (`unitPrice` then holds the derived net price BT-146). */
+  unitPriceInclVat?: Decimal;
+  /** Gross mode only: the line amount including VAT (after line allowances/charges), 2 decimal places. */
+  amountInclVat?: Decimal;
 }
 
 /** BG-23, VAT breakdown per (category, rate). */
@@ -42,6 +56,8 @@ export interface VatBreakdownEntry {
   taxableAmount: Decimal;
   /** BT-117 */
   taxAmount: Decimal;
+  /** Gross mode only: the group's amount including VAT (BT-116 + BT-117), the sum of its gross inputs. */
+  amountInclVat?: Decimal;
 }
 
 export interface InvoiceTotals {

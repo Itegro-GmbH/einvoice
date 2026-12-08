@@ -54,6 +54,13 @@ describe('InvoiceInputSchema – structure', () => {
     expect(InvoiceInputSchema.safeParse(ok).success).toBe(true);
   });
 
+  it('prices: optional, "net" or "gross"; absent stays absent (net mode keeps its parsed shape)', () => {
+    expect(InvoiceInputSchema.safeParse({ ...minimal, prices: 'gross' }).success).toBe(true);
+    expect(InvoiceInputSchema.safeParse({ ...minimal, prices: 'net' }).success).toBe(true);
+    expect(InvoiceInputSchema.safeParse({ ...minimal, prices: 'brutto' }).success).toBe(false);
+    expect('prices' in InvoiceInputSchema.parse(minimal)).toBe(false);
+  });
+
   it('rejects unknown VAT categories', () => {
     const bad = { ...minimal, lines: [{ ...minimal.lines[0]!, vat: { category: 'X' } }] };
     expect(InvoiceInputSchema.safeParse(bad).success).toBe(false);

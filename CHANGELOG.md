@@ -6,6 +6,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Gross prices: `prices: 'gross'` on the invoice input means that every line's `unitPrice` and all
+  line and document level allowances/charges include VAT. The library derives the net amounts per
+  VAT breakdown group (BT-116 = round(gross / (1 + rate)), BT-117 = gross - BT-116) and distributes
+  the line net amounts by the largest remainder, so the total with VAT and the amount due equal the
+  sum of the gross amounts to the cent, without a rounding amount. Checked exhaustively for every
+  single-line amount from 0.01 to 1000.00 at 19 % and 7 %, and against the official Schematron.
+- PDF in gross mode: the line table shows gross unit prices and gross line amounts
+  ("Einzelpreis (brutto)", "Betrag (brutto)"); the VAT breakdown is shown as usual.
+- Rule `IF-GROSS-001`: in gross mode the totals add up to the gross amounts.
+- Optional fields on the calculated model for gross mode: `prices` on the invoice,
+  `unitPriceInclVat` and `amountInclVat` on lines, `amountInclVat` on allowances/charges and on
+  VAT breakdown entries; `lineColumns` on the view model.
+
+### Changed
+
+- `BR-CO-17` accepts a difference of 0.01 between BT-117 and round(BT-116 x rate / 100) in gross mode
+  only (the official EN 16931 rule tolerates 1.00). Net mode is unchanged and still exact; net
+  invoices, their XML, their PDF and its document ID are byte-identical to 0.2.0.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

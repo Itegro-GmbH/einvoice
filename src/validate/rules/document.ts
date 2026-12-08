@@ -59,10 +59,12 @@ export const DOCUMENT_RULES: readonly Rule[] = [
     description: 'Item net price must not be negative.',
     check({ invoice, report }) {
       invoice.lines.forEach((l, i) => {
-        if (l.unitPrice.isNegative()) {
+        // Gross mode: the price as given (including VAT); the derived net price follows its sign.
+        const price = l.unitPriceInclVat ?? l.unitPrice;
+        if (price.isNegative()) {
           report({
             path: `lines[${String(i)}].unitPrice`,
-            message: `The unit price of line ${l.id} is negative (${fmtAmount(l.unitPrice)}).`,
+            message: `The unit price of line ${l.id} is negative (${fmtAmount(price)}).`,
             hint: 'Prices are always positive. For credit notes or cancellations, provide a negative quantity or use the "credit-note" type.',
           });
         }
@@ -219,11 +221,13 @@ export const DECIMALS_RULES: readonly Rule[] = [
     description: 'Item net price has at most 4 decimal places.',
     check({ invoice, report }) {
       invoice.lines.forEach((l, i) => {
-        const places = l.unitPrice.decimalPlaces();
+        // Gross mode: check the price as given; the derived net price is rounded to 4 places by calculate().
+        const price = l.unitPriceInclVat ?? l.unitPrice;
+        const places = price.decimalPlaces();
         if (places > 4) {
           report({
             path: `lines[${String(i)}].unitPrice`,
-            message: `The unit price of line ${l.id} has ${String(places)} decimal places (${fmtNumber(l.unitPrice)}), at most 4 are allowed.`,
+            message: `The unit price of line ${l.id} has ${String(places)} decimal places (${fmtNumber(price)}), at most 4 are allowed.`,
             hint: 'Round the price to 4 decimal places, or use priceBaseQuantity (e.g. a price per 1000 units).',
           });
         }

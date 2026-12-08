@@ -37,6 +37,16 @@ export const PAYMENT_MEANS_ALIASES = ['transfer', 'sepa-direct-debit', 'card', '
 export const PaymentMeansSchema = z.enum([...PAYMENT_MEANS_CODES, ...PAYMENT_MEANS_ALIASES]);
 export type PaymentMeansInput = z.infer<typeof PaymentMeansSchema>;
 
+/**
+ * Price mode of the document: whether `lines[].unitPrice`, line allowances/charges and document level
+ * allowances/charges are net amounts (`'net'`, the default, EN 16931 semantics) or include VAT
+ * (`'gross'`). In gross mode the library derives the net amounts itself, per VAT breakdown group,
+ * so that the invoice total equals the sum of the gross amounts exactly (see `calculate()`).
+ */
+export const PRICE_MODES = ['net', 'gross'] as const;
+export const PriceModeSchema = z.enum(PRICE_MODES);
+export type PriceMode = z.infer<typeof PriceModeSchema>;
+
 const nonEmpty = z.string().trim().min(1);
 const isoDate = z.iso.date();
 const countryCode = z.string().regex(/^[A-Z]{2}$/, 'Expected an ISO 3166-1 alpha-2 country code, e.g. "DE"');
@@ -156,7 +166,10 @@ export const LineSchema = z.strictObject({
   quantity: AmountInputSchema,
   /** Unit: alias ("piece", "hour") or a UN/ECE Rec. 20 code ("C62", "HUR"). */
   unit: nonEmpty,
-  /** Item net price (BT-146), up to 4 decimal places. */
+  /**
+   * Item net price (BT-146), up to 4 decimal places. With `prices: 'gross'` on the document, the
+   * price including VAT; the net price is then derived by `calculate()`.
+   */
   unitPrice: AmountInputSchema,
   /** Item price base quantity (BT-149). Default 1. */
   priceBaseQuantity: AmountInputSchema.optional(),
@@ -192,6 +205,11 @@ export const InvoiceInputSchema = z.strictObject({
   dueDate: isoDate.optional(),
   currency: currencyCode.default('EUR'),
   type: InvoiceTypeSchema.default('380'),
+  /**
+   * `'net'` (default): unit prices and allowance/charge amounts are net. `'gross'`: they include VAT
+   * (all lines and allowances/charges of the document); the totals then add up to the gross amounts exactly.
+   */
+  prices: PriceModeSchema.optional(),
   /** Delivery date (BT-72), an alias for `delivery.date`, normalized into it. */
   deliveryDate: isoDate.optional(),
   delivery: DeliverySchema.optional(),

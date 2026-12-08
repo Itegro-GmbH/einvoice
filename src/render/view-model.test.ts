@@ -136,4 +136,30 @@ describe('toViewModel', () => {
     const v = vm('01-simple-19-en16931', { buyer: { ...load('01-simple-19-en16931').buyer, id: 'K-0815' } });
     expect(v.infoRows[2]).toEqual({ label: 'Kundennummer', value: 'K-0815' });
   });
+
+  it('gross mode (fixture 15): gross unit prices and line amounts under "(brutto)" headers, gross allowances, VAT breakdown as usual', () => {
+    const v = vm('15-gross-prices');
+    expect(v.lineColumns).toEqual({ unitPrice: 'Einzelpreis (brutto)', amount: 'Betrag (brutto)' });
+    expect(v.lines.map((l) => [l.unitPrice, l.netAmount])).toEqual([
+      ['38,90 €', '155,60 €'],
+      ['24,50 €', '98,00 €'],
+      ['2,80 €', '8,40 €'],
+      ['9,99 €', '8,99 €'],
+      ['0,03 €', '0,03 €'],
+    ]);
+    expect(v.lines[3]!.notes).toEqual(['Abschlag Familienrabatt 10 %: -1,00 €']);
+    expect(v.totals).toEqual([
+      { label: 'Summe Positionen (brutto)', value: '271,02 €' },
+      { label: 'Abschlag Gutschein', value: '-10,00 €' },
+      { label: 'Nettobetrag', value: '234,85 €' },
+      { label: 'zzgl. 7 % Umsatzsteuer auf 153,82 €', value: '10,77 €' },
+      { label: 'zzgl. 19 % Umsatzsteuer auf 81,03 €', value: '15,40 €' },
+      { label: 'Gesamtbetrag', value: '261,02 €', emphasis: true },
+      { label: 'Zahlbetrag', value: '261,02 €', emphasis: true },
+    ]);
+  });
+
+  it('net mode has no lineColumns (the templates keep their default headers)', () => {
+    expect('lineColumns' in vm('02-mixed-7-19-allowance-en16931')).toBe(false);
+  });
 });

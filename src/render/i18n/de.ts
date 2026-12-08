@@ -44,6 +44,9 @@ export const de = {
   colUnitPrice: 'Einzelpreis',
   colVat: 'USt.',
   colNet: 'Betrag (netto)',
+  /** Gross mode (`prices: 'gross'`): unit price and line amount include VAT. */
+  colUnitPriceGross: 'Einzelpreis (brutto)',
+  colGross: 'Betrag (brutto)',
   lineAllowance: 'Abschlag {reason}{percent}: {amount}',
   lineCharge: 'Zuschlag {reason}{percent}: {amount}',
   allowanceDefaultReason: 'Rabatt',
@@ -52,6 +55,7 @@ export const de = {
 
   // Totals block
   lineTotal: 'Summe Positionen',
+  lineTotalGross: 'Summe Positionen (brutto)',
   docAllowance: 'Abschlag {reason}{percent}',
   docCharge: 'Zuschlag {reason}{percent}',
   netTotal: 'Nettobetrag',

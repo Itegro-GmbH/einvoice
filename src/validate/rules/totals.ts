@@ -1,10 +1,11 @@
 /**
  * Totals consistency BR-CO-10 … BR-CO-16 (BG-22). `calculate()` guarantees them by construction;
  * these rules are the safety net against later changes to the calculated object.
- * BR-CO-17 (tax amount per breakdown group) lives with the category rules.
+ * BR-CO-17 (tax amount per breakdown group) lives with the category rules. IF-GROSS-001 is the
+ * gross-mode safety net: the total with VAT is the sum of the gross inputs.
  */
 import type { CalculatedInvoice } from '../../model/calculated.js';
-import { sum, type Decimal } from '../../money/index.js';
+import { ZERO, sum, type Decimal } from '../../money/index.js';
 import { fmtAmount } from '../format.js';
 import type { Rule } from '../types.js';
 
@@ -39,4 +40,35 @@ export const TOTALS_RULES: readonly Rule[] = [
   totalRule('BR-CO-14', 'BT-110', 'taxTotal', 'Total VAT amount.', 'sum of the tax amounts in the breakdown', (i) => sum(i.vatBreakdown.map((b) => b.taxAmount))),
   totalRule('BR-CO-15', 'BT-112', 'taxInclusiveAmount', 'Total amount with VAT.', 'tax exclusive amount plus VAT', (i) => i.totals.taxExclusiveAmount.plus(i.totals.taxTotal)),
   totalRule('BR-CO-16', 'BT-115', 'payableAmount', 'Amount due for payment.', 'tax inclusive amount minus paid amount plus rounding', (i) => i.totals.taxInclusiveAmount.minus(i.totals.prepaidAmount).plus(i.totals.roundingAmount)),
+  {
+    id: 'IF-GROSS-001',
+    businessTerm: 'BT-112',
+    severity: 'error',
+    source: 'einvoice',
+    description: 'Gross mode: the total amount with VAT equals the sum of the gross line amounts minus gross allowances plus gross charges, and every VAT breakdown group adds up to its gross amount.',
+    check({ invoice, report }) {
+      if (invoice.prices !== 'gross') return;
+      const gross = (v: Decimal | undefined): Decimal => v ?? ZERO;
+      const expected = sum(invoice.lines.map((l) => gross(l.amountInclVat)))
+        .minus(sum(invoice.allowances.map((a) => gross(a.amountInclVat))))
+        .plus(sum(invoice.charges.map((c) => gross(c.amountInclVat))));
+      if (!invoice.totals.taxInclusiveAmount.eq(expected)) {
+        report({
+          path: 'totals.taxInclusiveAmount',
+          message: `Total amount with VAT ${fmtAmount(invoice.totals.taxInclusiveAmount)} does not match the sum of the gross amounts (expected: ${fmtAmount(expected)}).`,
+          hint: 'Totals are computed by the library itself; this state suggests the calculated object was changed afterwards.',
+        });
+      }
+      invoice.vatBreakdown.forEach((b, i) => {
+        if (b.amountInclVat !== undefined && !b.taxableAmount.plus(b.taxAmount).eq(b.amountInclVat)) {
+          report({
+            path: `vatBreakdown[${String(i)}].taxAmount`,
+            businessTerm: 'BT-117',
+            message: `Taxable amount ${fmtAmount(b.taxableAmount)} plus tax amount ${fmtAmount(b.taxAmount)} does not match the gross amount ${fmtAmount(b.amountInclVat)} of the group.`,
+            hint: 'Totals are computed by the library itself; this state suggests the calculated object was changed afterwards.',
+          });
+        }
+      });
+    },
+  },
 ];
