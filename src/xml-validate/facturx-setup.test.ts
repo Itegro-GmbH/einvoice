@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { generateXml } from '../generate-xml.js';
 import { loadFixtures } from '../../test/golden/fixtures.js';
 import { RuleSetUnavailableError } from './artifacts.js';
-import { applyPatches, FACTURX_SOURCES, inlineCodedb, setupFacturx, sha256 } from './facturx-setup.js';
+import { applyPatches, DOWNLOADED_PROFILES, FACTURX_SOURCES, inlineCodedb, setupFacturx, sha256 } from './facturx-setup.js';
 import { validateXml } from './validate-xml.js';
 
 describe('inlineCodedb', () => {
@@ -101,6 +101,25 @@ describe('missing Factur-X rule sets', () => {
     const w = r.warnings.find((x) => x.code === 'IF-WARN-100');
     expect(w?.message).toContain('FACTURX-EN16931');
     expect(w?.hint).toContain('einvoice-setup-facturx');
+  });
+
+  it('EXTENDED ships with the package: validated without setup, no IF-WARN-100, nothing skipped', async () => {
+    const f = fixture('16-');
+    const r = await validateXml(fs.readFileSync(f.xmlPath, 'utf8'), 'extended', { requireAllRuleSets: true });
+    expect(r).toEqual({ errors: [], warnings: [], skipped: [] });
+    const g = await generateXml(f.input, { requireAllRuleSets: true });
+    expect(g.warnings).toEqual([]);
+  });
+
+  it('the setup downloads BASIC and EN16931 only by default', async () => {
+    const urls: string[] = [];
+    const fetchFn = (url: string) => {
+      urls.push(url);
+      return Promise.resolve({ ok: false, status: 404, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+    };
+    await expect(setupFacturx({ dir: empty, fetchFn, compile: () => undefined })).rejects.toThrow(/HTTP 404/);
+    expect(urls[0]).toContain('FACTUR-X_BASIC.xslt');
+    expect(DOWNLOADED_PROFILES).toEqual(['BASIC', 'EN16931']);
   });
 
   it('XRechnung does not need the Factur-X rule sets and gets no IF-WARN-100', async () => {

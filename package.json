@@ -41,6 +41,7 @@
     "schematron/**/*.sef.json",
     "!schematron/facturx",
     "schematron/xrechnung/LICENSE-Apache-2.0.txt",
+    "schematron/facturx-extended/LICENSE-Apache-2.0.txt",
     "NOTICE"
   ],
   "publishConfig": {

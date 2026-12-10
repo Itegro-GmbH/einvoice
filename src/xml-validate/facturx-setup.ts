@@ -1,10 +1,11 @@
 /**
- * Installs the Factur-X / ZUGFeRD Schematron rule sets (BASIC, EN 16931, EXTENDED).
+ * Installs the Factur-X / ZUGFeRD Schematron rule sets BASIC and EN 16931.
  *
- * These rule sets are published by FNFE-MPE and FeRD without a license statement that permits
- * redistribution, so this package does not ship them (see NOTICE). Instead, this module downloads
- * the original stylesheets from a pinned commit of a public mirror, verifies their SHA-256, applies
- * two documented patches, and compiles them to SaxonJS SEF files that `artifacts.ts` loads.
+ * EXTENDED ships with the package (`schematron/facturx-extended/`, compiled by
+ * `scripts/compile-sef.mjs` with the same pins and patches as below); BASIC and EN 16931 are not
+ * shipped to keep the package small. This module downloads the original stylesheets from a pinned
+ * commit of a public mirror, verifies their SHA-256, applies two documented patches, and compiles
+ * them to SaxonJS SEF files that `artifacts.ts` loads.
  *
  * Patches (both verified by an exact occurrence count, so an upstream change aborts the setup
  * instead of silently producing something different):
@@ -64,6 +65,9 @@ export const FACTURX_SOURCES: readonly FacturxProfileSource[] = [
     patches: [{ from: '/ram:LineTotalAmount) * xs:decimal(100)) div xs:decimal(100)', to: '/ram:LineTotalAmount) * xs:decimal(100)) div 100', expect: 4 }],
   },
 ];
+
+/** Profiles that `setupFacturx` installs by default. EXTENDED ships with the package since 0.3.1. */
+export const DOWNLOADED_PROFILES: readonly FacturxProfileSource['name'][] = ['BASIC', 'EN16931'];
 
 export function sha256(data: Uint8Array | string): string {
   return createHash('sha256').update(data).digest('hex');
@@ -125,7 +129,7 @@ export interface SetupOptions {
   /** Replaceable for tests. */
   fetchFn?: (url: string) => Promise<{ ok: boolean; status: number; arrayBuffer(): Promise<ArrayBuffer> }>;
   compile?: CompileFn;
-  /** Restrict to some profiles (tests). Default: all three. */
+  /** Restrict to some profiles. Default: `DOWNLOADED_PROFILES` (BASIC, EN16931); EXTENDED ships with the package. */
   only?: readonly FacturxProfileSource['name'][];
 }
 
@@ -146,7 +150,8 @@ export async function setupFacturx(options: SetupOptions = {}): Promise<string[]
   const dir = options.dir !== undefined ? path.resolve(options.dir) : facturxDir();
   fs.mkdirSync(dir, { recursive: true });
   const written: string[] = [];
-  for (const src of FACTURX_SOURCES.filter((s) => options.only === undefined || options.only.includes(s.name))) {
+  const only = options.only ?? DOWNLOADED_PROFILES;
+  for (const src of FACTURX_SOURCES.filter((s) => only.includes(s.name))) {
     const stem = `FACTUR-X_${src.name}`;
     const sefPath = path.join(dir, `${stem}.sef.json`);
     if (!options.force && fs.existsSync(sefPath)) {

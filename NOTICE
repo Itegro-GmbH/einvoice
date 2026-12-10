@@ -46,7 +46,7 @@ sRGB-v2-magic.icc, from the Compact-ICC-Profiles collection
 --------------------------------------------------------------------------------
 
 The .sef.json files are the original Schematron rules compiled to the SaxonJS
-stylesheet export format (SEF), with two small, documented workarounds for
+stylesheet export format (SEF), with small, documented workarounds for
 SaxonJS 2.7 (see schematron/SOURCE.md). They are modified (compiled) forms of
 the works named below and are distributed under the license of the respective
 original. They are separate data files that the library loads at runtime; they
@@ -75,13 +75,31 @@ are not linked into or merged with this project's code.
     repository contains no NOTICE file.
     Files: schematron/xrechnung/XRechnung-CII-validation.sef.json
 
-3.3 Factur-X / ZUGFeRD Schematron rule sets: NOT included
-    The rule sets published by FNFE-MPE and FeRD for the Factur-X / ZUGFeRD
-    profiles BASIC, EN 16931 and EXTENDED carry no license statement that
-    permits redistribution (the publishers' site reserves all rights and the
-    original packages are only available behind a registration form), so they
-    are neither part of the repository nor of the npm package. They are downloaded from their public source and compiled
-    on your machine when you run "npx einvoice-setup-facturx" (see README).
+3.3 Factur-X / ZUGFeRD EXTENDED Schematron, Factur-X 1.09.2 / ZUGFeRD 2.5
+    (release 2026-08-04, effective 2026-09-01)
+    Published jointly by FeRD (Forum elektronische Rechnung Deutschland, AWV e.V.)
+    and FNFE-MPE.
+    License: Apache License, Version 2.0. FeRD states in its "Disclaimer and
+    rights of use ZUGFeRD": "For the use of the ZUGFeRD Technical Artifacts
+    (Schemata and Schematron) the Apache 2.0 license conditions apply."
+    https://ferd-net.de/en/ueber-uns/ressourcen-1/veroeffentlichungen/disclaimer-and-rights-of-use-zugferd
+    Text: schematron/facturx-extended/LICENSE-Apache-2.0.txt
+    Source: the files FACTUR-X_EXTENDED.xslt and FACTUR-X_EXTENDED_codedb.xml
+    from https://github.com/ZUGFeRD/mustangproject (commit
+    abf4544f4d555b8c42e0c4edf7d6241a1d3da2c3, path
+    validator/src/main/resources/xslt/ZF_250/), identical to the files bundled
+    in Mustang 2.26.0. The original files are kept unchanged in the repository
+    under schematron/facturx-extended/.
+    Modifications: the code list is embedded into the stylesheet and one
+    SaxonJS 2.7 workaround is applied before compiling (schematron/SOURCE.md).
+    Files: schematron/facturx-extended/FACTUR-X_EXTENDED.sef.json
+    "ZUGFeRD" and "FeRD" are trademarks of their owners; this package is not
+    affiliated with or endorsed by FeRD or FNFE-MPE.
+
+3.4 Factur-X / ZUGFeRD BASIC and EN 16931 Schematron rule sets: NOT included
+    To keep the package small they are not shipped. They are downloaded from
+    the public source above and compiled on your machine when you run
+    "npx einvoice-setup-facturx" (see README).
 
 --------------------------------------------------------------------------------
 4. Test data (repository only, not part of the npm package)

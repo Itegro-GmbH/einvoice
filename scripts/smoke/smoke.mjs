@@ -5,8 +5,9 @@
 // to the working directory), a PDF/A-3B with embedded XML is produced, and Schematron is clean.
 //
 // Usage: node smoke.mjs --facturx=absent|present
-//   absent   the Factur-X rule sets are not installed (fresh install): generation works, EN 16931
-//            and XRechnung rules run, warning IF-WARN-100 reports the missing Factur-X rules.
+//   absent   the Factur-X BASIC/EN 16931 rule sets are not installed (fresh install): generation
+//            works, EN 16931, XRechnung and the shipped Factur-X EXTENDED rules run, warning
+//            IF-WARN-100 reports the missing rules for basic and en16931.
 //   present  after `einvoice-setup-facturx`: all rule sets run, no IF-WARN-100, requireAllRuleSets works.
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -76,8 +77,9 @@ async function check(profile, template, extra = {}) {
   assert.match(head, /^%PDF-1\.\d/, `${label}: not a PDF`);
   assert.ok(meta.pages >= 1 && meta.pdfBytes === pdf.length, `${label}: bad meta`);
   assert.ok(Array.isArray(warnings), `${label}: warnings must be an array`);
-  // Without the Factur-X rule sets, exactly the profiles that need them report IF-WARN-100.
-  const needsFacturx = profile !== 'xrechnung';
+  // Without the Factur-X rule sets, exactly the profiles that need them report IF-WARN-100
+  // (extended uses FACTURX-EXTENDED, which ships with the package).
+  const needsFacturx = profile === 'basic' || profile === 'en16931';
   assert.equal(warnings.some((w) => w.code === 'IF-WARN-100'), needsFacturx && !facturxPresent, `${label}: IF-WARN-100 expectation violated (${warnings.map((w) => w.code).join(',')})`);
 
   // PDF/A-3B markers (the XMP packet and the OutputIntent are stored uncompressed).
@@ -112,6 +114,10 @@ for (const template of TEMPLATE_NAMES) await check('en16931', template, template
 const a = await generate(invoice('en16931'));
 const b = await generate(invoice('en16931'));
 assert.ok(Buffer.compare(Buffer.from(a.pdf), Buffer.from(b.pdf)) === 0, 'PDF is not reproducible');
+checks++;
+
+// The shipped EXTENDED rule set never needs the setup.
+await generate(invoice('extended'), { requireAllRuleSets: true });
 checks++;
 
 // A missing rule set can be turned into a hard failure.

@@ -93,10 +93,10 @@ async function runSmoke(dir, label, facturx) {
 
 function checkInstalledLayout(dir) {
   const base = path.join(dir, 'node_modules', '@itegro', 'einvoice');
-  for (const f of ['dist/index.js', 'dist/index.d.ts', 'dist/cli/setup-facturx.js', 'assets/icc/sRGB-v2-magic.icc', 'assets/fonts/DejaVuSans.ttf', 'schematron/xrechnung/XRechnung-CII-validation.sef.json', 'schematron/en16931/EN16931-CII-validation.sef.json', 'LICENSE', 'NOTICE', 'licenses/EUPL-1.2.txt']) {
+  for (const f of ['dist/index.js', 'dist/index.d.ts', 'dist/cli/setup-facturx.js', 'assets/icc/sRGB-v2-magic.icc', 'assets/fonts/DejaVuSans.ttf', 'schematron/xrechnung/XRechnung-CII-validation.sef.json', 'schematron/en16931/EN16931-CII-validation.sef.json', 'schematron/facturx-extended/FACTUR-X_EXTENDED.sef.json', 'schematron/facturx-extended/LICENSE-Apache-2.0.txt', 'LICENSE', 'NOTICE', 'licenses/EUPL-1.2.txt']) {
     if (!fs.existsSync(path.join(base, f))) fail(`installed package lacks ${f}`);
   }
-  for (const f of ['src', 'test', 'dist/index.test.js', 'schematron/facturx', 'schematron/en16931/EN16931-CII-validation.xslt']) {
+  for (const f of ['src', 'test', 'dist/index.test.js', 'schematron/facturx', 'schematron/en16931/EN16931-CII-validation.xslt', 'schematron/facturx-extended/FACTUR-X_EXTENDED.xslt']) {
     if (fs.existsSync(path.join(base, f))) fail(`installed package unexpectedly contains ${f}`);
   }
 }

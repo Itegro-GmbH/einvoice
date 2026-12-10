@@ -59,8 +59,8 @@ jobs:
       - name: Install veraPDF CLI
         run: sh scripts/setup-verapdf.sh
 
-      # The Factur-X Schematron rule sets are not part of the repository (see NOTICE); the test
-      # suite installs them on first use. Cached on the pinned sources, so a change to
+      # The Factur-X BASIC and EN 16931 Schematron rule sets are not part of the repository (EXTENDED
+      # is); the test suite installs them on first use. Cached on the pinned sources, so a change to
       # facturx-setup.ts rebuilds them.
       - name: Cache Factur-X rule sets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

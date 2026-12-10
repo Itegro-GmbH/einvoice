@@ -3,15 +3,16 @@
  * `npx einvoice-setup-facturx [--dir <path>] [--force]`
  *
  * Downloads and compiles the Factur-X / ZUGFeRD Schematron rule sets that this package does not
- * ship (see NOTICE and the README section "Factur-X rule sets"). Needs network access and Node.
+ * ship, BASIC and EN 16931 (see the README section "Factur-X rule sets"). Needs network access and Node.
  */
 import { facturxDir } from '../xml-validate/artifacts.js';
 import { setupFacturx } from '../xml-validate/facturx-setup.js';
 
 const USAGE = `Usage: einvoice-setup-facturx [--dir <path>] [--force]
 
-Downloads the Factur-X / ZUGFeRD Schematron rule sets (BASIC, EN 16931, EXTENDED) from a pinned
-upstream commit, verifies their SHA-256 checksums and compiles them for SaxonJS.
+Downloads the Factur-X / ZUGFeRD Schematron rule sets BASIC and EN 16931 from a pinned upstream
+commit, verifies their SHA-256 checksums and compiles them for SaxonJS. (EXTENDED ships with the
+package and needs no setup.)
 
   --dir <path>  Target directory. Default: $EINVOICE_FACTURX_DIR, else <package>/schematron/facturx
   --force       Rebuild files that already exist
