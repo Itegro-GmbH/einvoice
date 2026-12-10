@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Changed
+
+- The PDF's recipient block prints the buyer's contact person (`buyer.contact.name`) as
+  "z. Hd. …" under the buyer's name. Before, a company buyer's contact was only in the XML.
+
 ## [0.3.1] - 2026-12-10
 
 ### Added

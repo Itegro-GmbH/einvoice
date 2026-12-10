@@ -96,6 +96,17 @@ function addressLines(party: NormalizedParty, sellerCountry: string, texts: Text
   return lines;
 }
 
+/** The recipient block: the buyer's address, with its contact person ("z. Hd.") under the name when one is given. */
+function buyerAddressLines(party: NormalizedParty, sellerCountry: string, texts: Texts): string[] {
+  const lines = addressLines(party, sellerCountry, texts);
+  const contact = party.contact?.name;
+  if (contact !== undefined && contact !== party.name) {
+    const nameLines = party.tradingName !== undefined && party.tradingName !== party.name ? 2 : 1;
+    lines.splice(nameLines, 0, fill(texts.attention, { name: contact }));
+  }
+  return lines;
+}
+
 function plainAddress(a: NormalizedAddress, sellerCountry: string, texts: Texts): string[] {
   const lines = [a.street];
   if (a.street2 !== undefined) lines.push(a.street2);
@@ -321,7 +332,7 @@ export function toViewModel(inv: CalculatedInvoice, options: ViewModelOptions = 
     issueDate: fmtDate(inv.issueDate),
     senderLine: [s.name, s.address.street, `${s.address.postalCode} ${s.address.city}`].join(texts.separator),
     seller: { name: s.name, addressLines: addressLines(s, sellerCountry, texts) },
-    buyer: { name: inv.buyer.name, addressLines: addressLines(inv.buyer, sellerCountry, texts) },
+    buyer: { name: inv.buyer.name, addressLines: buyerAddressLines(inv.buyer, sellerCountry, texts) },
     infoRows: infoRows(inv, texts),
     lines: inv.lines.map((l) => {
       const line: LineView = {
