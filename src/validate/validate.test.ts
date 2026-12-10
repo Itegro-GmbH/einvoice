@@ -4,6 +4,7 @@ import { InvoiceError } from '../errors/index.js';
 import type { CalculatedInvoice } from '../model/calculated.js';
 import type { InvoiceInput } from '../model/input.js';
 import { normalize } from '../normalize/index.js';
+import { findRule, RULES } from './rules.js';
 import { assertValid, validate, type ValidationResult } from './validate.js';
 
 /** A fully valid domestic invoice, producing neither violations nor warnings. */
@@ -459,6 +460,65 @@ describe('Category O (not subject to VAT)', () => {
       delete l.vat.exemptionReasonCode;
     }
     expect(only(validate(c), 'BR-O-10')).toMatchObject({ path: 'lines[0].vat.exemptionReason' });
+  });
+});
+
+describe('Profile extended: EN 16931 rules that Factur-X EXTENDED does not have', () => {
+  // S 7 % next to O (multi-purpose voucher, § 3 Abs. 15 UStG), seller with VAT identifier.
+  const mixed: InvoiceInput = {
+    ...base,
+    profile: 'extended',
+    lines: [
+      { name: 'Brotzeitbrettl', quantity: 4, unit: 'piece', unitPrice: '12.90', vat: { category: 'S', rate: 7 } },
+      { name: 'Wertmarke', quantity: 40, unit: 'piece', unitPrice: '5.00', vat: { category: 'O' } },
+    ],
+  };
+
+  it('the scoped rules are exactly those without a counterpart in FACTUR-X_EXTENDED', () => {
+    const scoped = RULES.filter((r) => r.profiles !== undefined && !r.profiles.includes('extended') && r.source === 'EN16931').map((r) => r.id);
+    expect(scoped.sort()).toEqual(['BR-27', 'BR-AF-10', 'BR-AG-10', 'BR-O-02', 'BR-O-03', 'BR-O-04', 'BR-O-11', 'BR-O-12', 'BR-O-13', 'BR-O-14', 'BR-S-10', 'BR-Z-10']);
+    for (const id of scoped) expect(findRule(id)?.profiles, id).toEqual(['basic', 'en16931', 'xrechnung']);
+  });
+
+  it('S + O with a seller VAT identifier is valid in extended (net and gross mode)', () => {
+    expect(rules(run(mixed))).toEqual([]);
+    expect(rules(run({ ...mixed, prices: 'gross', prepaidAmount: '251.60' }))).toEqual([]);
+  });
+
+  it('the same invoice is still rejected in en16931, basic and xrechnung (BR-O-02, BR-O-11, BR-O-12)', () => {
+    for (const profile of ['en16931', 'basic', 'xrechnung'] as const) {
+      const r = rules(run({ ...mixed, profile }));
+      expect(r, profile).toEqual(expect.arrayContaining(['BR-O-02', 'BR-O-11', 'BR-O-12']));
+    }
+  });
+
+  it('O allowances/charges next to S lines: BR-O-13/14 only outside extended', () => {
+    const withAc: InvoiceInput = {
+      ...mixed,
+      lines: [mixed.lines[1]!],
+      allowances: [{ amount: 1, reason: 'x', vat: { category: 'S', rate: 7 } }],
+      charges: [{ amount: 1, reason: 'x', vat: { category: 'S', rate: 7 } }],
+    };
+    expect(rules(run(withAc))).toEqual([]);
+    expect(rules(run({ ...withAc, profile: 'en16931' }))).toEqual(expect.arrayContaining(['BR-O-13', 'BR-O-14']));
+  });
+
+  it('BR-S-10 / BR-Z-10 / BR-AF-10 / BR-AG-10 do not apply in extended', () => {
+    for (const vat of [
+      { category: 'S', rate: 19, exemptionReason: 'x' },
+      { category: 'Z', exemptionReasonCode: 'VATEX-EU-O' },
+      { category: 'L', rate: 7, exemptionReason: 'x' },
+      { category: 'M', rate: 4, exemptionReason: 'x' },
+    ] as const) {
+      expect(rules(run({ ...withVat(vat), profile: 'extended' })), vat.category).toEqual([]);
+      expect(rules(run(withVat(vat))).length, vat.category).toBeGreaterThan(0);
+    }
+  });
+
+  it('BR-27 (negative item net price) does not apply in extended', () => {
+    const neg = withLines(line, { ...line, unitPrice: '-5.00' });
+    expect(rules(run({ ...neg, profile: 'extended' }))).toEqual([]);
+    expect(rules(run(neg))).toEqual(['BR-27']);
   });
 });
 
