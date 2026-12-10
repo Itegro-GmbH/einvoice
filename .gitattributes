@@ -1,0 +1,4 @@
+# Upstream Factur-X EXTENDED sources: kept byte for byte (CRLF), their SHA-256 is pinned in
+# src/xml-validate/facturx-setup.ts and checked by scripts/compile-sef.mjs.
+schematron/facturx-extended/FACTUR-X_EXTENDED.xslt -text
+schematron/facturx-extended/FACTUR-X_EXTENDED_codedb.xml -text

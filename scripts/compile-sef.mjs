@@ -2,10 +2,14 @@
 /**
  * Compiles the Schematron XSLTs under `schematron/` with `xslt3` (SaxonJS) to SEF JSON.
  *
- * Usage: `npm run compile-sef`. The SEF files are committed; this step is only needed after a
- * Schematron update. It covers the rule sets that ship with the package (EN 16931, XRechnung).
- * The Factur-X rule sets are built on the user's machine by `einvoice-setup-facturx`
- * (src/xml-validate/facturx-setup.ts), not here.
+ * Usage: `npm run build && npm run compile-sef`. The SEF files are committed; this step is only
+ * needed after a Schematron update. It covers the rule sets that ship with the package (EN 16931,
+ * XRechnung, Factur-X EXTENDED). The Factur-X BASIC and EN 16931 rule sets are built on the user's
+ * machine by `einvoice-setup-facturx`, not here.
+ *
+ * Factur-X EXTENDED: the committed upstream files must match the SHA-256 pinned in
+ * src/xml-validate/facturx-setup.ts; the code list is inlined and the SaxonJS patch applied with
+ * the same functions the setup uses (imported from dist/, hence the build first).
  *
  * SaxonJS workaround (XRechnung): see IBAN_MOD97_EXACT below.
  *
@@ -22,6 +26,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const schematron = path.join(root, 'schematron');
 const xslt3 = path.join(root, 'node_modules', '.bin', 'xslt3');
+const facturx = await import(path.join(root, 'dist', 'xml-validate', 'facturx-setup.js')).catch(() => {
+  console.error('dist/ is missing: run "npm run build" first (compile-sef reuses the Factur-X setup functions).');
+  process.exit(1);
+});
 
 /**
  * SaxonJS workaround (XRechnung): `xr:checkIBAN` maps the IBAN to a number of up to 34 digits and
@@ -40,7 +48,22 @@ const JOBS = [
     sef: 'xrechnung/XRechnung-CII-validation.sef.json',
     patches: [{ from: IBAN_MOD97_ORIGINAL, to: IBAN_MOD97_EXACT, expect: 1 }],
   },
+  { xslt: 'facturx-extended/FACTUR-X_EXTENDED.xslt', sef: 'facturx-extended/FACTUR-X_EXTENDED.sef.json', facturx: 'EXTENDED' },
 ];
+
+/** Factur-X: verify the pinned checksums, inline the code list, apply the pinned patches. */
+function prepareFacturx(job, text) {
+  const src = facturx.FACTURX_SOURCES.find((s) => s.name === job.facturx);
+  const stem = `FACTUR-X_${job.facturx}`;
+  const codedbPath = path.join(schematron, path.dirname(job.xslt), `${stem}_codedb.xml`);
+  const codedb = fs.readFileSync(codedbPath);
+  for (const [file, bytes, pin] of [[job.xslt, Buffer.from(text, 'utf8'), src.xsltSha256], [codedbPath, codedb, src.codedbSha256]]) {
+    const actual = facturx.sha256(bytes);
+    if (actual !== pin) throw new Error(`${file}: SHA-256 ${actual} does not match the pin ${pin} in facturx-setup.ts`);
+  }
+  const inlined = facturx.inlineCodedb(text, codedb.toString('utf8'), `${stem}_codedb.xml`);
+  return facturx.applyPatches(inlined.text, src.patches, stem);
+}
 
 function applyPatches(text, patches, label) {
   for (const p of patches) {
@@ -58,6 +81,10 @@ function compile(job) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'einvoice-sef-'));
   let text = fs.readFileSync(path.join(schematron, job.xslt), 'utf8');
   let note = '';
+  if (job.facturx) {
+    text = prepareFacturx(job, text);
+    note += ' (code list inlined, pinned SaxonJS patches)';
+  }
   if (job.patches) {
     text = applyPatches(text, job.patches, job.xslt);
     note += ` (${job.patches.length} SaxonJS workaround patch)`;

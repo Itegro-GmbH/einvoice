@@ -7,11 +7,13 @@
  * does not cache them).
  *
  * Where the files live:
- * - EN16931 and XRECHNUNG ship inside the package (`schematron/`).
- * - The three Factur-X rule sets (FACTURX-BASIC, FACTURX-EN16931, FACTURX-EXTENDED) are NOT part
- *   of the package for licensing reasons (see NOTICE). `npx einvoice-setup-facturx` downloads the
- *   official sources and compiles them into `schematron/facturx/` inside the installed package,
- *   or into the directory named by the environment variable `EINVOICE_FACTURX_DIR`.
+ * - EN16931, XRECHNUNG and FACTURX-EXTENDED ship inside the package (`schematron/`). FeRD publishes
+ *   the ZUGFeRD / Factur-X Schemata and Schematron under the Apache License 2.0 (see NOTICE).
+ * - FACTURX-BASIC and FACTURX-EN16931 are not shipped (package size: EXTENDED is the profile whose
+ *   rules differ most from EN 16931, so it is the one that must always be checked).
+ *   `npx einvoice-setup-facturx` downloads the official sources and compiles them into
+ *   `schematron/facturx/` inside the installed package, or into the directory named by the
+ *   environment variable `EINVOICE_FACTURX_DIR`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,14 +22,14 @@ import { packagePath } from '../package-paths.js';
 export const RULE_SETS = ['EN16931', 'FACTURX-BASIC', 'FACTURX-EN16931', 'FACTURX-EXTENDED', 'XRECHNUNG'] as const;
 export type RuleSet = (typeof RULE_SETS)[number];
 
-/** Rule sets that are downloaded and compiled on demand instead of being shipped. */
-export const FACTURX_RULE_SETS = ['FACTURX-BASIC', 'FACTURX-EN16931', 'FACTURX-EXTENDED'] as const satisfies readonly RuleSet[];
+/** Rule sets that are downloaded and compiled on demand instead of being shipped (FACTURX-EXTENDED ships since 0.3.1). */
+export const FACTURX_RULE_SETS = ['FACTURX-BASIC', 'FACTURX-EN16931'] as const satisfies readonly RuleSet[];
 
 const SEF_FILES: Readonly<Record<RuleSet, string>> = {
   EN16931: 'en16931/EN16931-CII-validation.sef.json',
   'FACTURX-BASIC': 'FACTUR-X_BASIC.sef.json',
   'FACTURX-EN16931': 'FACTUR-X_EN16931.sef.json',
-  'FACTURX-EXTENDED': 'FACTUR-X_EXTENDED.sef.json',
+  'FACTURX-EXTENDED': 'facturx-extended/FACTUR-X_EXTENDED.sef.json',
   XRECHNUNG: 'xrechnung/XRechnung-CII-validation.sef.json',
 };
 
@@ -73,7 +75,7 @@ export function loadSef(ruleSet: RuleSet): object {
   return sef;
 }
 
-/** Preloads all installed rule sets (e.g. on a function's warm start). Missing Factur-X rule sets are skipped. */
+/** Preloads all installed rule sets (e.g. on a function's warm start). Missing Factur-X BASIC/EN16931 rule sets are skipped. */
 export function preloadAll(): void {
   for (const rs of RULE_SETS) if (isRuleSetAvailable(rs)) loadSef(rs);
 }

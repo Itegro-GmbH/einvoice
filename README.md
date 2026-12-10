@@ -24,6 +24,7 @@ Originally developed for RechnuFix. It is now maintained as a standalone open so
 
 - [Installation](#installation) (and [which way should I pick?](#which-way-should-i-pick))
 - [Factur-X rule sets](#factur-x-rule-sets)
+- [Profiles](#profiles) (and [mixed VAT categories in EXTENDED](#mixed-vat-categories-in-extended))
 - [Quick start](#quick-start)
 - [API](#api)
 - [Input model](#input-model) (and [gross prices](#gross-prices))
@@ -50,7 +51,7 @@ TypeScript users who do not use React elsewhere also need `@types/react` (an opt
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.3.0" } }
+{ "dependencies": { "@itegro/einvoice": "github:Itegro-GmbH/einvoice#semver:^0.3.1" } }
 ```
 
 npm resolves the newest matching `v0.x.y` tag, clones the repository and builds the package on your machine (the `prepare` script runs `tsc`; it needs no network access of its own and no extra tools). The downside: installation takes longer (the repository's dev dependencies are installed to build it, typically 10 to 60 seconds) and needs a complete Node environment with a writable temp directory. Your lockfile pins the exact commit.
@@ -61,7 +62,7 @@ Every release has the exact tarball from `npm pack` attached:
 
 ```jsonc
 // package.json
-{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.3.0/itegro-einvoice-0.3.0.tgz" } }
+{ "dependencies": { "@itegro/einvoice": "https://github.com/Itegro-GmbH/einvoice/releases/download/v0.3.1/itegro-einvoice-0.3.1.tgz" } }
 ```
 
 Nothing is built at install time, so this suits slim container images. Your lockfile records the file's integrity hash. Updates are manual: change the URL to the new version.
@@ -78,17 +79,17 @@ Nothing is built at install time, so this suits slim container images. Your lock
 
 ## Factur-X rule sets
 
-The package ships the Schematron rule sets for **EN 16931** and **XRechnung**. The rule sets for the Factur-X / ZUGFeRD profiles **BASIC, EN 16931 and EXTENDED** are published by FNFE-MPE and FeRD without a license that allows redistribution, so they are **not** part of this package. Install them once with:
+The package ships the Schematron rule sets for **EN 16931**, **XRechnung** and, since 0.3.1, **Factur-X / ZUGFeRD EXTENDED** (FeRD publishes the ZUGFeRD Schemata and Schematron under the Apache License 2.0; see `NOTICE`). The `extended` profile is therefore always checked against its official rule set, with no setup. The rule sets for the profiles **BASIC and EN 16931** are not shipped, to keep the package small. Install them once with:
 
 ```sh
 npx einvoice-setup-facturx
 ```
 
-The command downloads the original stylesheets from a pinned commit of a public mirror, verifies their SHA-256 checksums, applies two documented patches and compiles them with SaxonJS into `schematron/facturx/` inside the installed package (about 30 seconds, needs network access and writes about 22 MB). Options: `--dir <path>` (or the environment variable `EINVOICE_FACTURX_DIR`) to choose another directory, `--force` to rebuild. From code: `await installFacturxRuleSets({ dir })`.
+The command downloads the original stylesheets from a pinned commit of a public mirror, verifies their SHA-256 checksums, applies two documented patches and compiles them with SaxonJS into `schematron/facturx/` inside the installed package (about 20 seconds, needs network access and writes about 9.5 MB). Options: `--dir <path>` (or the environment variable `EINVOICE_FACTURX_DIR`) to choose another directory, `--force` to rebuild. From code: `await installFacturxRuleSets({ dir })`.
 
 ### Set it up automatically
 
-If you use the Factur-X profiles, make the step part of your own install instead of
+If you use the Factur-X profiles `basic` or `en16931`, make the step part of your own install instead of
 remembering it. One line in the consuming project's `package.json`:
 
 ```json
@@ -116,7 +117,49 @@ Then set `EINVOICE_FACTURX_DIR=.facturx` in the environment your application run
 
 For CI and images, run it in the build step after `npm ci` (and cache `node_modules/@itegro/einvoice/schematron/facturx`). It is not run automatically on install, because a package should not download and execute things behind your back.
 
-If the rule sets are missing, nothing breaks: the XML is still validated against EN 16931 (and the XRechnung profile is complete, it does not use the Factur-X rules). Profiles `basic`, `en16931` and `extended` add the warning `IF-WARN-100` ("The Schematron rule set FACTURX-... is not installed") to `warnings`; the `extended` profile is checked by the Factur-X rules only, so it is not checked at all until they are installed. Pass `requireAllRuleSets: true` to `generate()`, `generateXml()` or `validateXml()` to throw a `RuleSetUnavailableError` instead. `validateXml()` reports what it skipped in `result.skipped`.
+If the rule sets are missing, nothing breaks: the XML is still validated against EN 16931 (the XRechnung profile is complete, it does not use the Factur-X rules, and `extended` uses the shipped EXTENDED rule set). Profiles `basic` and `en16931` add the warning `IF-WARN-100` ("The Schematron rule set FACTURX-... is not installed") to `warnings`. Pass `requireAllRuleSets: true` to `generate()`, `generateXml()` or `validateXml()` to throw a `RuleSetUnavailableError` instead. `validateXml()` reports what it skipped in `result.skipped`.
+
+## Profiles
+
+| Profile | Specification identifier (BT-24) | Schematron run by `generate()` / `validateXml()` |
+|---|---|---|
+| `basic` | `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic` | EN 16931 + Factur-X BASIC (download) |
+| `en16931` (default) | `urn:cen.eu:en16931:2017` | EN 16931 + Factur-X EN 16931 (download) |
+| `extended` | `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended` | Factur-X EXTENDED only (shipped) |
+| `xrechnung` | `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0` | EN 16931 + KoSIT XRechnung |
+
+Schematron errors always block generation; Schematron warnings are returned as `SCH-<rule id>` warnings.
+
+### Mixed VAT categories in EXTENDED
+
+EXTENDED is "EN 16931 **conformant**", not "compliant": the official Factur-X / ZUGFeRD EXTENDED rule set deliberately leaves out some EN 16931 rules. The library applies those rules in `basic`, `en16931` and `xrechnung` only. Compared rule by rule with FACTUR-X_EXTENDED (Factur-X 1.09.2), these are:
+
+| Rule | EN 16931 says | In `extended` |
+|---|---|---|
+| BR-O-11, BR-O-12, BR-O-13, BR-O-14 | An invoice with category O (not subject to VAT) contains no other category | O may be mixed with S, Z, E, ... |
+| BR-O-02, BR-O-03, BR-O-04 | With category O, no seller or buyer VAT identifier | VAT identifiers allowed |
+| BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10 | S, Z, L and M carry no VAT exemption reason | not checked |
+| BR-27 | The item net price is not negative | negative net prices allowed |
+
+So a German host can issue **one** ZUGFeRD EXTENDED invoice with a taxable line (S, 7 %), a line not subject to VAT (O, for example a multi-purpose voucher under § 3 Abs. 15 UStG) and an exempt line (E, with the legal basis in `exemptionReason`), with the seller's VAT identifier:
+
+```js
+const { pdf, warnings } = await generate({
+  profile: 'extended',
+  prices: 'gross',
+  // number, issueDate, deliveryDate, seller (with vatId), buyer, ...
+  lines: [
+    { name: 'Brotzeitbrettl', quantity: 4, unit: 'piece', unitPrice: '12.90', vat: { category: 'S', rate: 7 } },
+    { name: 'Wertmarke', quantity: 40, unit: 'piece', unitPrice: '5.00', vat: { category: 'O' } },
+    { name: 'Überlassung Stellfläche', quantity: 1, unit: 'LS', unitPrice: '120.00',
+      vat: { category: 'E', exemptionReason: 'Steuerfreie Vermietung von Grundstücken (§ 4 Nr. 12 Satz 1 Buchst. a UStG)' } },
+  ],
+});
+```
+
+In `extended` the line and allowance/charge level tax elements also carry the exemption reason of their VAT breakdown group (rules BR-FXEXT-*-08rev). The PDF shows "n. st." (nicht steuerbar) for O lines and "stfr." (steuerfrei) for E lines in the VAT column.
+
+**Caveat:** such an invoice is valid ZUGFeRD / Factur-X EXTENDED, but it is **not** EN 16931 compliant. A receiver that validates every incoming invoice strictly against EN 16931 (or XRechnung), instead of against the profile named in BT-24, will report BR-O-11 ff. and may reject it. Public-sector recipients require XRechnung, so this does not apply to them; with business partners, check once that their system accepts EXTENDED. The same invoice with `profile: 'en16931'` or `'xrechnung'` is still rejected (BR-O-11, BR-O-12, ...).
 
 ## Quick start
 
@@ -339,7 +382,7 @@ Each violation has `rule`, `path` (a path in your input, never an XPath), `messa
 
 ## Bundlers and serverless platforms
 
-At runtime the library reads three groups of files from its own package directory: fonts (`assets/fonts`), the ICC color profile (`assets/icc`) and the compiled Schematron rule sets (`schematron/**/*.sef.json`, about 7 MB, plus about 22 MB if you installed the Factur-X rule sets). The location is derived from the module's own URL (`import.meta.url`), **not** from the working directory, so it works from any directory. What can break it is a bundler that inlines the package into one file: then `import.meta.url` points at the bundle and the data files are gone. So:
+At runtime the library reads three groups of files from its own package directory: fonts (`assets/fonts`), the ICC color profile (`assets/icc`) and the compiled Schematron rule sets (`schematron/**/*.sef.json`, about 20 MB, plus about 9.5 MB if you installed the Factur-X BASIC and EN 16931 rule sets). The location is derived from the module's own URL (`import.meta.url`), **not** from the working directory, so it works from any directory. What can break it is a bundler that inlines the package into one file: then `import.meta.url` points at the bundle and the data files are gone. So:
 
 - **Do not bundle the package; keep it external** and make sure `node_modules/@itegro/einvoice/{assets,schematron}` is deployed with your app.
 - Plain Node.js servers, Docker images and `npm install` based deployments need nothing special.
@@ -362,7 +405,7 @@ module.exports = {
 
 Adjust the route glob to the route handlers that call the library. This was verified with Next.js 16.4 (Turbopack, `output: 'standalone'`): the standalone output, started from a different directory, generated an invoice with the settings above, and failed with `ENOENT ... assets/fonts/DejaVuSans.ttf` without `outputFileTracingIncludes`. With `output: 'standalone'` the included files end up in `.next/standalone/node_modules/...`. `@react-pdf/renderer` is already on Next.js' default list of external packages. The functions need the Node.js runtime (not the Edge runtime) and enough memory (SaxonJS parses a rule set of up to 13 MB on first use; a measurement with the `en16931` profile showed a resident set size of about 200 MB after the first invoice, so give the function at least 512 MB; expect a cold start of a few seconds). Call `preloadAll()` at module scope to pay that cost at start instead of on the first request.
 
-**Prebuilt deployments:** if you build in CI and ship the result with `vercel deploy --prebuilt`, Vercel installs no dependencies, so everything must be in the build output. That is what `outputFileTracingIncludes` does: run `npm ci` and (if you use Factur-X profiles) `npx einvoice-setup-facturx` in the CI job **before** `vercel build`, so the files exist when the tracer runs.
+**Prebuilt deployments:** if you build in CI and ship the result with `vercel deploy --prebuilt`, Vercel installs no dependencies, so everything must be in the build output. That is what `outputFileTracingIncludes` does: run `npm ci` and (if you use the profiles `basic` or `en16931`) `npx einvoice-setup-facturx` in the CI job **before** `vercel build`, so the files exist when the tracer runs.
 
 ## Development
 
@@ -377,7 +420,7 @@ npm run smoke          # pack the tarball and install it into empty directories 
 npm run smoke:docker   # the same inside a throw-away node:24-slim container
 ```
 
-The first `npm test` downloads and compiles the Factur-X rule sets (about a minute, needs network) into `schematron/facturx/`; later runs reuse them. Without veraPDF the PDF/A suite skips itself unless `VERAPDF_REQUIRED=1`. Golden XML is updated with `UPDATE_GOLDEN=1 npx vitest run test/golden`, the visual reference images with `UPDATE_SNAPSHOTS=1 npx vitest run test/visual`.
+The first `npm test` downloads and compiles the Factur-X BASIC and EN 16931 rule sets (needs network) into `schematron/facturx/`; later runs reuse them. The optional cross-check with the Mustang validator runs with `MUSTANG_JAR=/path/to/Mustang-CLI-2.26.0.jar npx vitest run test/mustang` (Java 11+); without `MUSTANG_JAR` it is skipped. Without veraPDF the PDF/A suite skips itself unless `VERAPDF_REQUIRED=1`. Golden XML is updated with `UPDATE_GOLDEN=1 npx vitest run test/golden`, the visual reference images with `UPDATE_SNAPSHOTS=1 npx vitest run test/visual`.
 
 | Path | Content |
 |---|---|

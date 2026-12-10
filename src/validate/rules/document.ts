@@ -3,11 +3,19 @@
  * allowances/charges (BR-33/38/42/44), billing period (BR-29), and decimal places (BR-DEC-*).
  */
 import type { CalculatedInvoice } from '../../model/calculated.js';
+import type { Profile } from '../../model/input.js';
 import type { Decimal } from '../../money/index.js';
 import { fmtAmount, fmtNumber } from '../format.js';
 import type { Rule } from '../types.js';
 
 export const blank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
+
+/**
+ * Profiles of the EN 16931 rules that the official Factur-X EXTENDED rule set (FACTUR-X_EXTENDED,
+ * Factur-X 1.09.2) leaves out: every profile except `extended`. Compared rule by rule, these are
+ * BR-27 (here) and BR-O-02/03/04, BR-O-11…14, BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10 (categories.ts).
+ */
+export const NOT_EXTENDED: readonly Profile[] = ['basic', 'en16931', 'xrechnung'];
 
 function required(
   id: string,
@@ -55,6 +63,8 @@ export const DOCUMENT_RULES: readonly Rule[] = [
     id: 'BR-27',
     businessTerm: 'BT-146',
     severity: 'error',
+    // Not part of Factur-X EXTENDED, which allows a negative item net price.
+    profiles: NOT_EXTENDED,
     source: 'EN16931',
     description: 'Item net price must not be negative.',
     check({ invoice, report }) {

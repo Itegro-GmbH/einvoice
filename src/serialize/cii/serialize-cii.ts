@@ -23,6 +23,13 @@
  * (BR-O-05/06/07); in the breakdown only for XRechnung (BR-DE-14 always requires BT-119),
  * otherwise omitted (BR-48 allows this for O).
  *
+ * **Exemption reason at the line level (EXTENDED only):** the line `ApplicableTradeTax` and the
+ * `CategoryTradeTax` of document level allowances/charges carry the same `ExemptionReason` /
+ * `ExemptionReasonCode` as their breakdown group. The Factur-X EXTENDED rules BR-FXEXT-<cat>-08rev
+ * sum the items of a group by category, rate **and** exemption reason, so without them every
+ * category with a reason (E, AE, K, G, O) gets a warning. The other profiles have no such elements
+ * at the line level (EN 16931 semantic model), so their output is unchanged.
+ *
  * **Dates:** always `udt:DateTimeString format="102"` (YYYYMMDD), BT-26 as `qdt:DateTimeString`.
  */
 import { toFixed2, toFixedUpTo, type Decimal } from '../../money/index.js';
@@ -65,7 +72,9 @@ interface Ctx {
   profile: Profile;
   basic: boolean;
   xrechnung: boolean;
+  extended: boolean;
   currency: string;
+  invoice: CalculatedInvoice;
 }
 
 function dateTime(name: string, iso: string | undefined): XmlElement | undefined {
@@ -123,6 +132,22 @@ function ratePercent(vat: NormalizedVat, ctx: Ctx, level: 'line' | 'allowance' |
 }
 
 /**
+ * ram:TradeTaxType of a line (`ApplicableTradeTax`) or an allowance/charge (`CategoryTradeTax`):
+ * TypeCode, ExemptionReason, CategoryCode, ExemptionReasonCode, RateApplicablePercent. The
+ * exemption reason only in EXTENDED (see the header comment).
+ */
+function itemTax(name: string, vat: NormalizedVat, ctx: Ctx, level: 'line' | 'allowance'): XmlElement {
+  const ex = ctx.extended ? exemptionFor(ctx.invoice, vat) : {};
+  return el(name, [
+    text('ram:TypeCode', 'VAT'),
+    text('ram:ExemptionReason', ex.reason),
+    text('ram:CategoryCode', vat.category),
+    text('ram:ExemptionReasonCode', ex.code),
+    ratePercent(vat, ctx, level),
+  ]);
+}
+
+/**
  * ram:TradeAllowanceChargeType: ChargeIndicator, CalculationPercent, BasisAmount, ActualAmount, ReasonCode, Reason, CategoryTradeTax
  */
 function allowanceCharge(
@@ -141,13 +166,7 @@ function allowanceCharge(
     text('ram:ActualAmount', fmtAmount(ac.amount)),
     text('ram:ReasonCode', ac.reasonCode),
     text('ram:Reason', ac.reason),
-    categoryTax === undefined
-      ? undefined
-      : el('ram:CategoryTradeTax', [
-          text('ram:TypeCode', 'VAT'),
-          text('ram:CategoryCode', categoryTax.category),
-          ratePercent(categoryTax, ctx, 'allowance'),
-        ]),
+    categoryTax === undefined ? undefined : itemTax('ram:CategoryTradeTax', categoryTax, ctx, 'allowance'),
   ]);
 }
 
@@ -174,7 +193,7 @@ function lineItem(line: CalculatedLine, ctx: Ctx): XmlElement {
     // LineTradeSettlementType: ApplicableTradeTax, BillingSpecifiedPeriod, SpecifiedTradeAllowanceCharge, SpecifiedTradeSettlementLineMonetarySummation
     el('ram:SpecifiedLineTradeSettlement', [
       // TradeTaxType: CalculatedAmount, TypeCode, ExemptionReason, BasisAmount, CategoryCode, ExemptionReasonCode, TaxPointDate, DueDateTypeCode, RateApplicablePercent
-      el('ram:ApplicableTradeTax', [text('ram:TypeCode', 'VAT'), text('ram:CategoryCode', line.vat.category), ratePercent(line.vat, ctx, 'line')]),
+      itemTax('ram:ApplicableTradeTax', line.vat, ctx, 'line'),
       ...line.allowances.map((ac) => allowanceCharge(ac, false, lineBase, ctx, undefined, 'line')),
       ...line.charges.map((ac) => allowanceCharge(ac, true, lineBase, ctx, undefined, 'line')),
       el('ram:SpecifiedTradeSettlementLineMonetarySummation', [text('ram:LineTotalAmount', fmtAmount(line.netAmount))]),
@@ -183,7 +202,7 @@ function lineItem(line: CalculatedLine, ctx: Ctx): XmlElement {
 }
 
 /** BT-120/BT-121 per breakdown group: the first item (line, allowance, charge) of the same (category, rate) with a VAT exemption reason. */
-function exemptionFor(invoice: CalculatedInvoice, b: VatBreakdownEntry): { reason?: string; code?: string } {
+function exemptionFor(invoice: CalculatedInvoice, b: Pick<VatBreakdownEntry, 'category' | 'rate'>): { reason?: string; code?: string } {
   const candidates: NormalizedVat[] = [...invoice.lines.map((l) => l.vat), ...invoice.allowances.map((a) => a.vat), ...invoice.charges.map((c) => c.vat)];
   for (const v of candidates) {
     if (v.category === b.category && v.rate.eq(b.rate) && (v.exemptionReason !== undefined || v.exemptionReasonCode !== undefined)) {
@@ -308,7 +327,14 @@ function headerAgreement(invoice: CalculatedInvoice, ctx: Ctx): XmlElement {
 }
 
 export function buildCiiDocument(invoice: CalculatedInvoice): XmlElement {
-  const ctx: Ctx = { profile: invoice.profile, basic: invoice.profile === 'basic', xrechnung: invoice.profile === 'xrechnung', currency: invoice.currency };
+  const ctx: Ctx = {
+    profile: invoice.profile,
+    basic: invoice.profile === 'basic',
+    xrechnung: invoice.profile === 'xrechnung',
+    extended: invoice.profile === 'extended',
+    currency: invoice.currency,
+    invoice,
+  };
   return el('rsm:CrossIndustryInvoice', [
     // ExchangedDocumentContextType: BusinessProcessSpecifiedDocumentContextParameter, GuidelineSpecifiedDocumentContextParameter
     el('rsm:ExchangedDocumentContext', [

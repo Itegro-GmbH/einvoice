@@ -7,14 +7,27 @@
  * BR-IC-11/12 (delivery date, delivery country).
  *
  * Source of the IDs and wording: EN16931-CII-validation.xslt 1.3.16 (the EN 16931 CII Schematron shipped with this package).
+ *
+ * **Profile EXTENDED** is "EN 16931 conformant", not "compliant": its official rule set
+ * (FACTUR-X_EXTENDED, Factur-X 1.09.2 / ZUGFeRD 2.4) leaves out some EN 16931 rules on purpose.
+ * Compared rule by rule, the rules below have no counterpart there, so they apply to every
+ * profile except `extended` (`NOT_EXTENDED`):
+ * - BR-O-02/03/04: category O forbids the seller and buyer VAT identifiers,
+ * - BR-O-11…14: category O must not be mixed with other categories,
+ * - BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10: S, Z, L and M forbid a VAT exemption reason.
+ * (BR-27, a negative item net price, is the only other one; see document.ts.)
+ * An EXTENDED invoice can therefore contain, for example, a taxable line (S) and a line not
+ * subject to VAT (O, e.g. a multi-purpose voucher under § 3 Abs. 15 UStG) next to each other.
+ * The -01 and -08 rules (EXTENDED: BR-FXEXT-<cat>-01/-08) and BR-CO-17 stay in every profile: they
+ * check the library's own calculation and never reject an input that EXTENDED accepts.
  */
 import type { CalculatedInvoice, VatBreakdownEntry } from '../../model/calculated.js';
-import type { VatCategory } from '../../model/input.js';
+import type { Profile, VatCategory } from '../../model/input.js';
 import type { NormalizedVat } from '../../model/normalized.js';
 import { D, HUNDRED, round2, sum, type Decimal } from '../../money/index.js';
 import { fmtAmount, fmtRate } from '../format.js';
 import type { Finding, Rule, RuleContext } from '../types.js';
-import { blank } from './document.js';
+import { blank, NOT_EXTENDED } from './document.js';
 
 interface CategorySpec {
   code: VatCategory;
@@ -70,8 +83,8 @@ const ofCategory = (inv: CalculatedInvoice, code: VatCategory): TaxedItem[] => i
 const RATE_TERM: Record<TaxedItem['kind'], string> = { line: 'BT-152', allowance: 'BT-96', charge: 'BT-103' };
 const CATEGORY_TERM: Record<TaxedItem['kind'], string> = { line: 'BT-151', allowance: 'BT-95', charge: 'BT-102' };
 
-function rule(id: string, businessTerm: string, description: string, check: (ctx: RuleContext) => void): Rule {
-  return { id, businessTerm, severity: 'error', source: 'EN16931', description, check };
+function rule(id: string, businessTerm: string, description: string, check: (ctx: RuleContext) => void, profiles?: readonly Profile[]): Rule {
+  return { id, businessTerm, severity: 'error', source: 'EN16931', description, check, ...(profiles === undefined ? {} : { profiles }) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -167,11 +180,18 @@ function identifierFindings(spec: CategorySpec, inv: CalculatedInvoice, first: T
 function identifierRule(spec: CategorySpec, n: 2 | 3 | 4, kind: TaxedItem['kind']): Rule {
   const what = { line: 'Invoice line', allowance: 'Document level allowance', charge: 'Document level charge' }[kind];
   const need = spec.seller === 'forbidden' ? 'must not contain a seller/buyer VAT identifier' : 'requires the matching seller/buyer identifiers';
-  return rule(`BR-${spec.prefix}-0${String(n)}`, 'BT-31', `${what} with category ${spec.label} ${need}.`, ({ invoice, report }) => {
-    const first = ofCategory(invoice, spec.code).find((it) => it.kind === kind);
-    if (first === undefined) return;
-    for (const f of identifierFindings(spec, invoice, first)) report(f);
-  });
+  return rule(
+    `BR-${spec.prefix}-0${String(n)}`,
+    'BT-31',
+    `${what} with category ${spec.label} ${need}.`,
+    ({ invoice, report }) => {
+      const first = ofCategory(invoice, spec.code).find((it) => it.kind === kind);
+      if (first === undefined) return;
+      for (const f of identifierFindings(spec, invoice, first)) report(f);
+    },
+    // BR-O-02/03/04 have no counterpart in Factur-X EXTENDED; BR-<other>-02/03/04 do.
+    spec.code === 'O' ? NOT_EXTENDED : undefined,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -275,6 +295,7 @@ function zeroTaxRule(spec: CategorySpec): Rule {
 
 function exemptionRule(spec: CategorySpec): Rule {
   if (spec.exemption === 'forbidden') {
+    // BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10: not part of Factur-X EXTENDED.
     return rule(`BR-${spec.prefix}-10`, 'BT-120', `Category ${spec.label} has no VAT exemption reason (text or code).`, ({ invoice, report }) => {
       for (const it of ofCategory(invoice, spec.code)) {
         if (!blank(it.vat.exemptionReason)) {
@@ -293,7 +314,7 @@ function exemptionRule(spec: CategorySpec): Rule {
           });
         }
       }
-    });
+    }, NOT_EXTENDED);
   }
   const hint =
     spec.code === 'E'
@@ -316,18 +337,25 @@ function exemptionRule(spec: CategorySpec): Rule {
 // ---------------------------------------------------------------------------------------------
 // Special rules for O (-11 … -14) and IC (-11, -12)
 
+// Not part of Factur-X EXTENDED: there, O may be mixed with other categories.
 const O_RULES: readonly Rule[] = [
-  rule('BR-O-11', 'BT-118', 'An invoice with category O contains no other VAT breakdown groups.', ({ invoice, report }) => {
-    if (!invoice.vatBreakdown.some((b) => b.category === 'O')) return;
-    const others = invoice.vatBreakdown.filter((b) => b.category !== 'O').map((b) => b.category);
-    if (others.length > 0) {
-      report({
-        path: 'vatBreakdown',
-        message: `The invoice contains VAT category O (not subject to VAT) together with ${others.map((c) => `"${c}"`).join(', ')}; O must not be mixed with other categories.`,
-        hint: 'Split transactions outside the scope of VAT and taxable transactions across separate invoices.',
-      });
-    }
-  }),
+  rule(
+    'BR-O-11',
+    'BT-118',
+    'An invoice with category O contains no other VAT breakdown groups.',
+    ({ invoice, report }) => {
+      if (!invoice.vatBreakdown.some((b) => b.category === 'O')) return;
+      const others = invoice.vatBreakdown.filter((b) => b.category !== 'O').map((b) => b.category);
+      if (others.length > 0) {
+        report({
+          path: 'vatBreakdown',
+          message: `The invoice contains VAT category O (not subject to VAT) together with ${others.map((c) => `"${c}"`).join(', ')}; O must not be mixed with other categories.`,
+          hint: 'Split transactions outside the scope of VAT and taxable transactions across separate invoices.',
+        });
+      }
+    },
+    NOT_EXTENDED,
+  ),
   ...(['line', 'allowance', 'charge'] as const).map((kind, i) =>
     rule(`BR-O-${String(12 + i)}`, CATEGORY_TERM[kind], `An invoice with category O contains no ${{ line: 'line', allowance: 'document level allowances', charge: 'document level charges' }[kind]} of other categories.`, ({ invoice, report }) => {
       if (!invoice.vatBreakdown.some((b) => b.category === 'O')) return;
@@ -340,7 +368,7 @@ const O_RULES: readonly Rule[] = [
           });
         }
       }
-    }),
+    }, NOT_EXTENDED),
   ),
 ];
 

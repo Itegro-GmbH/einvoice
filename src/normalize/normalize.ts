@@ -137,7 +137,7 @@ function normalizeBuyer(p: ParsedBuyer): NormalizedBuyer {
  */
 export const DEFAULT_EXEMPTION: Readonly<Partial<Record<VatCategory, { code: string; reason: string }>>> = {
   AE: { code: 'VATEX-EU-AE', reason: 'Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge, § 13b UStG)' },
-  K: { code: 'VATEX-EU-IC', reason: 'Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)' },
+  K: { code: 'VATEX-EU-IC', reason: 'Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b i. V. m. § 6a UStG)' },
   G: { code: 'VATEX-EU-G', reason: 'Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1a UStG)' },
   O: { code: 'VATEX-EU-O', reason: 'Nicht im Anwendungsbereich der Umsatzsteuer' },
 };

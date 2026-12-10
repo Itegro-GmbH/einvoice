@@ -1,0 +1,51 @@
+{
+  "profile": "extended",
+  "prices": "gross",
+  "number": "RE-2027-000231",
+  "issueDate": "2027-04-14",
+  "deliveryDate": "2027-05-08",
+  "notes": [
+    "Wertmarken: Mehrzweck-Gutschein (§ 3 Abs. 15 UStG), nicht steuerbar; die Umsatzsteuer entsteht bei Einlösung."
+  ],
+  "seller": {
+    "name": "Festzelt Musterwirt GmbH",
+    "vatId": "DE123456789",
+    "address": {
+      "street": "Festplatzstraße 1",
+      "city": "Musterstadt",
+      "postalCode": "12345",
+      "country": "DE"
+    }
+  },
+  "buyer": {
+    "name": "Beispiel Bau GmbH",
+    "address": {
+      "street": "Industriestraße 12",
+      "city": "Musterstadt",
+      "postalCode": "12345",
+      "country": "DE"
+    }
+  },
+  "lines": [
+    {
+      "name": "Brotzeitbrettl",
+      "quantity": 4,
+      "unit": "piece",
+      "unitPrice": "12.90",
+      "vat": {
+        "category": "S",
+        "rate": 7
+      }
+    },
+    {
+      "name": "Wertmarke Speisen & Getränke",
+      "quantity": 40,
+      "unit": "piece",
+      "unitPrice": "5.00",
+      "vat": {
+        "category": "O"
+      }
+    }
+  ],
+  "prepaidAmount": "251.60"
+}

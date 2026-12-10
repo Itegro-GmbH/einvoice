@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { RULE_SETS, artifactPath, loadSef } from './artifacts.js';
+import { packagePath } from '../package-paths.js';
+import { FACTURX_RULE_SETS, RULE_SETS, artifactPath, loadSef } from './artifacts.js';
+import { FACTURX_SOURCES, sha256 } from './facturx-setup.js';
 import { runRuleSet, ruleSetsFor, simplifyLocation, validateXml } from './validate-xml.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +19,15 @@ describe('artifacts', () => {
       expect(sef.N).toBe('package');
       expect(loadSef(rs)).toBe(sef); // cached
     }
+  });
+
+  it('FACTURX-EXTENDED ships inside the package and is compiled from the pinned upstream files', () => {
+    expect(FACTURX_RULE_SETS).toEqual(['FACTURX-BASIC', 'FACTURX-EN16931']);
+    expect(artifactPath('FACTURX-EXTENDED')).toBe(packagePath('schematron', 'facturx-extended', 'FACTUR-X_EXTENDED.sef.json'));
+    const ext = FACTURX_SOURCES.find((s) => s.name === 'EXTENDED')!;
+    const dir = packagePath('schematron', 'facturx-extended');
+    expect(sha256(fs.readFileSync(path.join(dir, 'FACTUR-X_EXTENDED.xslt')))).toBe(ext.xsltSha256);
+    expect(sha256(fs.readFileSync(path.join(dir, 'FACTUR-X_EXTENDED_codedb.xml')))).toBe(ext.codedbSha256);
   });
 });
 
