@@ -43,6 +43,9 @@ export const de = {
   colUnit: 'Einheit',
   colUnitPrice: 'Einzelpreis',
   colVat: 'USt.',
+  /** VAT column for category O (not subject to VAT) and E (exempt); other categories show the rate. */
+  vatCellNotTaxable: 'n. st.',
+  vatCellExempt: 'stfr.',
   colNet: 'Betrag (netto)',
   /** Gross mode (`prices: 'gross'`): unit price and line amount include VAT. */
   colUnitPriceGross: 'Einzelpreis (brutto)',

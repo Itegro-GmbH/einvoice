@@ -16,6 +16,13 @@ function vm(name: string, input: Partial<InvoiceInput> = {}) {
 }
 
 describe('toViewModel', () => {
+  it('VAT column: "n. st." for O, "stfr." for E, the rate for S, Z and the other categories', () => {
+    expect(vm('18-extended-s-o-e').lines.map((l) => l.vat)).toEqual(['7 %', '19 %', 'n. st.', 'stfr.']);
+    expect(vm('05-small-business-e').lines.map((l) => l.vat)).toEqual(['stfr.']);
+    expect(vm('13-not-subject-o').lines.every((l) => l.vat === 'n. st.')).toBe(true);
+    expect(vm('03-reverse-charge-ae').lines.every((l) => l.vat === '0 %')).toBe(true);
+  });
+
   it('Fixture 01: header, info block, line items, totals', () => {
     const v = vm('01-simple-19-en16931');
     expect(v.texts).toBe(de);

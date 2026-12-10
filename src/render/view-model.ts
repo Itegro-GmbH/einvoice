@@ -4,6 +4,7 @@
  */
 import type { CalculatedDocumentAllowanceCharge, CalculatedInvoice, CalculatedLineAllowanceCharge, VatBreakdownEntry } from '../model/calculated.js';
 import type { NormalizedAddress, NormalizedParty, NormalizedPayment } from '../model/normalized.js';
+import type { VatCategory } from '../model/input.js';
 import { D, sum, type Decimal } from '../money/index.js';
 import { fill, fmtDate, fmtIban, fmtMoney, fmtPercent, fmtQuantity, unitName } from './format.js';
 import { de, type Texts } from './i18n/de.js';
@@ -128,7 +129,10 @@ function lineNotes(inv: CalculatedInvoice, line: CalculatedInvoice['lines'][numb
   return notes;
 }
 
-function vatCell(line: { vat: { rate: Decimal } }): string {
+/** VAT column of a line: "n. st." for O (not subject to VAT), "stfr." for E (exempt), otherwise the rate. */
+export function vatCell(line: { vat: { category: VatCategory; rate: Decimal } }, texts: Texts): string {
+  if (line.vat.category === 'O') return texts.vatCellNotTaxable;
+  if (line.vat.category === 'E') return texts.vatCellExempt;
   return fmtPercent(line.vat.rate);
 }
 
@@ -326,7 +330,7 @@ export function toViewModel(inv: CalculatedInvoice, options: ViewModelOptions = 
         quantity: fmtQuantity(l.quantity),
         unit: unitName(l.unitCode, texts),
         unitPrice: fmtMoney(l.unitPriceInclVat ?? l.unitPrice, inv.currency),
-        vat: vatCell(l),
+        vat: vatCell(l, texts),
         netAmount: fmtMoney(l.amountInclVat ?? l.netAmount, inv.currency),
         notes: lineNotes(inv, l, texts),
       };
