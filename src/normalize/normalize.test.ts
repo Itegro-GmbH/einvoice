@@ -268,7 +268,7 @@ describe('normalize – model extensions 1b', () => {
     });
     expect(n.lines.map((l) => l.vat.exemptionReasonCode)).toEqual(['VATEX-EU-AE', 'VATEX-EU-IC', 'VATEX-EU-G', 'VATEX-EU-O', undefined, undefined, undefined]);
     expect(n.lines[0]!.vat.exemptionReason).toContain('Steuerschuldnerschaft des Leistungsempfängers');
-    expect(n.lines[1]!.vat.exemptionReason).toContain('innergemeinschaftliche Lieferung');
+    expect(n.lines[1]!.vat.exemptionReason).toBe('Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b i. V. m. § 6a UStG)');
     expect(n.allowances[0]!.vat.exemptionReasonCode).toBe('VATEX-EU-AE');
     // An explicit value takes precedence
     const own = normalize({ ...base, lines: [{ ...line, vat: { category: 'AE', exemptionReason: 'Reverse charge' } }] });
