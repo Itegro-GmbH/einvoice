@@ -1,0 +1,63 @@
+{
+  "profile": "extended",
+  "number": "RE-2027-000232",
+  "issueDate": "2027-04-14",
+  "dueDate": "2027-04-28",
+  "deliveryDate": "2027-05-08",
+  "seller": {
+    "name": "Festzelt Musterwirt GmbH",
+    "vatId": "DE123456789",
+    "address": {
+      "street": "Festplatzstraße 1",
+      "city": "Musterstadt",
+      "postalCode": "12345",
+      "country": "DE"
+    }
+  },
+  "buyer": {
+    "name": "Schützenverein Musterstadt e. V.",
+    "address": {
+      "street": "Am Schießstand 3",
+      "city": "Musterstadt",
+      "postalCode": "12345",
+      "country": "DE"
+    }
+  },
+  "payment": {
+    "means": "transfer",
+    "iban": "DE89370400440532013000"
+  },
+  "lines": [
+    {
+      "name": "Festessen Schweinebraten",
+      "quantity": 30,
+      "unit": "piece",
+      "unitPrice": "14.50",
+      "vat": {
+        "category": "S",
+        "rate": 7
+      }
+    },
+    {
+      "name": "Bier 1 l",
+      "quantity": 60,
+      "unit": "piece",
+      "unitPrice": "11.80",
+      "vat": {
+        "category": "S",
+        "rate": 19
+      }
+    },
+    {
+      "name": "Überlassung Vereinsfläche (Grundstücksvermietung)",
+      "quantity": 1,
+      "unit": "LS",
+      "unitPrice": "250.00",
+      "vat": {
+        "category": "E",
+        "exemptionReason": "Steuerfreie Vermietung von Grundstücken (§ 4 Nr. 12 Satz 1 Buchst. a UStG)",
+        "exemptionReasonCode": "VATEX-EU-135-1"
+      }
+    }
+  ]
+}
