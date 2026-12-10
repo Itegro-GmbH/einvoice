@@ -6,6 +6,40 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
+### Added
+
+- The Factur-X / ZUGFeRD **EXTENDED** Schematron (Factur-X 1.09.2, the same rule set as in
+  Mustang 2.26.0) ships with the package (`schematron/facturx-extended/`). FeRD publishes the
+  ZUGFeRD Schemata and Schematron under the Apache License 2.0 (see `NOTICE`,
+  `schematron/SOURCE.md`). `generate()` and `validateXml()` check profile `extended` against it
+  without any setup: Schematron errors block, warnings are returned as `SCH-*`.
+- Profile `extended` accepts mixed VAT categories: a line not subject to VAT (O, e.g. a
+  multi-purpose voucher under § 3 Abs. 15 UStG) next to taxable (S) and exempt (E) lines, with
+  the seller's VAT identifier. README section "Profiles" explains what EXTENDED allows and that
+  receivers validating strictly as EN 16931 may reject such an invoice.
+- Golden fixtures for EXTENDED: S 7 % + O in gross mode with a prepaid amount, S + E, and
+  S + O + E with document level allowance and charge.
+- Optional cross-check with the Mustang validator (`MUSTANG_JAR=... npx vitest run test/mustang`).
+
+### Changed
+
+- The EN 16931 rules that the official Factur-X EXTENDED rule set leaves out apply only in
+  `basic`, `en16931` and `xrechnung`: BR-O-02/03/04, BR-O-11 to BR-O-14, BR-S-10, BR-Z-10,
+  BR-AF-10, BR-AG-10 and BR-27. The other profiles behave exactly as before (mixing O with
+  other categories is still rejected there).
+- In `extended`, the line `ApplicableTradeTax` and the `CategoryTradeTax` of document level
+  allowances/charges carry the `ExemptionReason` / `ExemptionReasonCode` of their VAT breakdown
+  group (Factur-X rules BR-FXEXT-*-08rev). XML of the other profiles is unchanged.
+- PDF: the VAT column shows "n. st." (nicht steuerbar) for category O and "stfr." (steuerfrei)
+  for E instead of "0 %". PDFs with O or E lines therefore differ from 0.3.0; all others are
+  byte-identical.
+- Default exemption reason for category K: "Steuerfreie innergemeinschaftliche Lieferung
+  (§ 4 Nr. 1b i. V. m. § 6a UStG)".
+- `npx einvoice-setup-facturx` installs only BASIC and EN 16931; `FACTURX_RULE_SETS` lists only
+  these two downloaded rule sets.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -75,7 +109,8 @@ standalone package.
 - The Factur-X rule sets are not shipped because their publishers do not grant a redistribution
   license; see the README section "Factur-X rule sets".
 
-[Unreleased]: https://github.com/Itegro-GmbH/einvoice/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Itegro-GmbH/einvoice/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Itegro-GmbH/einvoice/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Itegro-GmbH/einvoice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Itegro-GmbH/einvoice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Itegro-GmbH/einvoice/releases/tag/v0.1.0
