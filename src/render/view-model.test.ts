@@ -23,6 +23,13 @@ describe('toViewModel', () => {
     expect(vm('03-reverse-charge-ae').lines.every((l) => l.vat === '0 %')).toBe(true);
   });
 
+  it('recipient block: the buyer contact as "z. Hd." under the name, none without a contact', () => {
+    const base = load('01-simple-19-en16931');
+    const withContact = vm('01-simple-19-en16931', { buyer: { ...base.buyer, contact: { name: 'Max Mustermann' } } });
+    expect(withContact.buyer.addressLines[1]).toBe('z. Hd. Max Mustermann');
+    expect(vm('01-simple-19-en16931').buyer.addressLines.some((l) => l.startsWith('z. Hd.'))).toBe(false);
+  });
+
   it('Fixture 01: header, info block, line items, totals', () => {
     const v = vm('01-simple-19-en16931');
     expect(v.texts).toBe(de);

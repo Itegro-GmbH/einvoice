@@ -29,6 +29,7 @@ export const de = {
   buyerReference: 'Käuferreferenz',
   buyerVatId: 'Ihre USt-IdNr.',
   contactPerson: 'Ansprechpartner',
+  attention: 'z. Hd. {name}',
   rangeSeparator: ' – ',
 
   // Address
